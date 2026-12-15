@@ -216,6 +216,46 @@
   .res-table { width:100%; border-collapse:collapse; font-size:12px; }
   .res-table th, .res-table td { border-bottom:1px solid var(--border); padding:7px 6px; text-align:left; }
   .res-table th { color:var(--muted); font-weight:600; }
+  /* DEFINIÇÕES */
+  .set-view { position:fixed; inset:0; display:none; grid-template-rows:54px minmax(0,1fr); width:100%; height:100%; height:100dvh; background:var(--panel); z-index:60; }
+  .set-view.open { display:grid; }
+  .set-body { overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-bottom:24px; }
+  .set-row { display:flex; align-items:center; gap:26px; padding:0 20px; min-height:56px; border-bottom:1px solid var(--border); cursor:pointer; font-size:16px; }
+  .set-row:active { background:var(--panel-2); }
+  .set-ico { width:30px; height:30px; display:grid; place-items:center; flex:none; opacity:0.92; }
+  .set-sec { padding:14px 20px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:9px; }
+  .set-lbl { font-size:15px; }
+  .set-desc, .set-info { font-size:12px; color:var(--muted); line-height:1.45; }
+  .set-info { font-size:13px; }
+  .set-sw { display:flex; align-items:center; gap:14px; cursor:pointer; position:relative; }
+  .set-sw-tx { flex:1; display:flex; flex-direction:column; gap:3px; }
+  .set-sw input { position:absolute; opacity:0; width:0; height:0; }
+  .set-slider { flex:none; width:44px; height:24px; border-radius:999px; background:var(--border); position:relative; transition:background .15s; }
+  .set-slider::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .15s; }
+  .set-sw input:checked + .set-slider { background:var(--olive-bright); }
+  .set-sw input:checked + .set-slider::after { transform:translateX(20px); }
+  /* TEMAS NEON */
+  body[class*="theme-neon"] { --accent:var(--neon); --accent-hover:var(--neon); --olive-bright:var(--neon); --olive:var(--n-head); --olive-dark:var(--n-head); --text:#eef6ff; --muted:#8a94b0; }
+  body.theme-neon-cyan   { --neon:#00e5ff; --n-head:#06101c; --bg:#04070e; --panel:#0a1120; --panel-2:#111b33; --border:#173456; --dash-bg:#03060c; --dash-row:#070d1b; --dash-border:#10213b; --dash-bottom:#0a1122; --menu-bg:#0a1120; }
+  body.theme-neon-pink   { --neon:#ff2bd6; --n-head:#16081a; --bg:#09040d; --panel:#150a1c; --panel-2:#241033; --border:#4a1a5c; --dash-bg:#07030a; --dash-row:#100716; --dash-border:#2e1240; --dash-bottom:#170b20; --menu-bg:#150a1c; }
+  body.theme-neon-green  { --neon:#39ff14; --n-head:#06110a; --bg:#040a06; --panel:#09140c; --panel-2:#102016; --border:#1a4a26; --dash-bg:#030704; --dash-row:#060e08; --dash-border:#123019; --dash-bottom:#0a1810; --menu-bg:#09140c; }
+  body.theme-neon-purple { --neon:#a855ff; --n-head:#0d0820; --bg:#06030f; --panel:#0e0a1f; --panel-2:#1a1236; --border:#35216b; --dash-bg:#05020b; --dash-row:#0a0716; --dash-border:#241548; --dash-bottom:#110b26; --menu-bg:#0e0a1f; }
+  body.theme-neon-amber  { --neon:#ffb000; --n-head:#140d04; --bg:#0a0602; --panel:#130d04; --panel-2:#22170a; --border:#5a3d0a; --dash-bg:#070401; --dash-row:#0f0a03; --dash-border:#3a2806; --dash-bottom:#181004; --menu-bg:#130d04; }
+  body[class*="theme-neon"] .dash-header, body[class*="theme-neon"] .ed-topbar { background:var(--n-head); border-bottom:1px solid var(--neon); box-shadow:0 0 14px color-mix(in srgb, var(--neon) 55%, transparent); }
+  body[class*="theme-neon"] .dash-header .icon-btn, body[class*="theme-neon"] .ed-topbar .icon-btn { color:var(--neon); }
+  body[class*="theme-neon"] .dash-title, body[class*="theme-neon"] .ed-title { color:var(--neon); text-shadow:0 0 8px var(--neon); }
+  body[class*="theme-neon"] button.primary { color:#02060c; box-shadow:0 0 10px color-mix(in srgb, var(--neon) 60%, transparent); }
+  body[class*="theme-neon"] .choice-pill.active { background:color-mix(in srgb, var(--neon) 16%, transparent); border-color:var(--neon); color:var(--neon); box-shadow:0 0 8px color-mix(in srgb, var(--neon) 55%, transparent); }
+  body[class*="theme-neon"] .grouped-box { border-color:color-mix(in srgb, var(--neon) 55%, transparent); box-shadow:0 0 10px color-mix(in srgb, var(--neon) 30%, transparent); }
+  body[class*="theme-neon"] .set-sw input:checked + .set-slider { box-shadow:0 0 8px var(--neon); }
+  body[class*="theme-neon"] .set-theme.active { box-shadow:0 0 10px color-mix(in srgb, var(--neon) 55%, transparent); }
+  body[class*="theme-neon"] .set-row, body[class*="theme-neon"] .set-sec { border-bottom-color:color-mix(in srgb, var(--neon) 22%, var(--border)); }
+  .set-themes { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .set-theme { display:flex; flex-direction:column; gap:7px; padding:8px; border-radius:10px; background:var(--panel-2); border:2px solid var(--border); color:var(--text); font-size:13px; font-weight:600; align-items:stretch; text-align:left; }
+  .set-theme.active { border-color:var(--olive-bright); }
+  .set-theme-pv { height:42px; border-radius:6px; border:1.5px solid var(--tc); display:flex; align-items:flex-end; padding:6px; }
+  .set-theme-pv i { display:block; height:5px; width:60%; border-radius:3px; background:var(--tc); box-shadow:0 0 8px var(--tc); }
+  .ml-toast { position:fixed; left:50%; bottom:84px; transform:translateX(-50%); background:rgba(20,20,22,0.95); color:#fff; padding:9px 16px; border-radius:999px; font-size:13px; z-index:300; max-width:88%; text-align:center; box-shadow:var(--shadow); display:none; }
 </style>
 </head>
 <body>
@@ -423,6 +463,18 @@
   </div>
 </div>
 
+<!-- DEFINIÇÕES -->
+<section class="set-view" id="setView">
+  <header class="dash-header">
+    <div class="dash-header-left">
+      <button class="icon-btn" onclick="settingsBack()" title="Voltar"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2Z"/></svg></button>
+      <span class="dash-title" id="setTitle" style="font-size:20px;">Definições</span>
+    </div>
+    <button class="icon-btn" onclick="openSettingsMenu(event)" title="Mais"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2m0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2m0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2Z"/></svg></button>
+  </header>
+  <main class="set-body" id="setBody"></main>
+</section>
+
 <div class="ctx-menu" id="ctxMenu"></div>
 <div class="modal-backdrop" id="modalBackdrop">
   <div class="modal">
@@ -487,7 +539,7 @@
       } catch { res(null); }
     });
   }
-  async function dbGet(storeName, key) {
+  async function dbGetRaw(storeName, key) {
     const db = await openDB();
     if (!db) {
       if (storeName === 'project_files') return memFiles.get(key) || null;
@@ -498,7 +550,7 @@
       catch { res(null); }
     });
   }
-  async function dbSet(storeName, key, val) {
+  async function dbSetRaw(storeName, key, val) {
     const db = await openDB();
     if (!db) {
       if (storeName === 'project_files') memFiles.set(key, val);
@@ -510,13 +562,82 @@
       catch { res(); }
     });
   }
-  async function dbDel(storeName, key) {
+  async function dbDelRaw(storeName, key) {
     const db = await openDB();
     if (!db) { if (storeName === 'project_files') memFiles.delete(key); return; }
     return new Promise(res => {
       try { const tx = db.transaction(storeName,'readwrite'); tx.objectStore(storeName).delete(key); tx.oncomplete=()=>res(); tx.onerror=()=>res(); }
       catch { res(); }
     });
+  }
+
+  // ===== FOTO DO PROJETO: banco / pasta / ambos =====
+  const dirs = { img:null, proj:null, photo:null };
+  const photoWritten = new Map(); let photoWarned = false;
+  const photoMode = () => { try { return cfg.photoStore || 'db'; } catch { return 'db'; } };
+  const photoExt = src => { const m = /^data:image\/(\w+)/.exec(src || ''); const e = m ? m[1].toLowerCase() : 'jpeg'; return e === 'jpeg' ? 'jpg' : e; };
+  function dataUrlToBlob(u) {
+    if (!/^data:[^,]*;base64,/.test(u)) throw new Error('formato');
+    const mime = (/^data:([^;,]+)/.exec(u) || [])[1] || 'image/jpeg', bin = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
+    return new Blob([a], { type:mime });
+  }
+  function blobToDataUrl(b) { return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(b); }); }
+  async function readPhoto(name) {
+    try {
+      if (!dirs.photo || !(await dirPerm(dirs.photo, false))) return null;
+      const parts = name.split('/'), file = parts.pop(), d = await photoDirHandle(parts, false);
+      return await blobToDataUrl(await (await d.getFileHandle(file)).getFile());
+    } catch { return null; }
+  }
+  async function photoDirHandle(parts, create) { let d = dirs.photo; for (const n of parts) d = await d.getDirectoryHandle(n, { create }); return d; }
+  async function removePhoto(name) {
+    try { const parts = name.split('/'), file = parts.pop(); await (await photoDirHandle(parts, false)).removeEntry(file); } catch {}
+  }
+  const folderSafe = n => String(n || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || 'Pasta';
+  // caminho da pasta do projeto no app (Pasta/Subpasta), para espelhar na pasta das fotos
+  function photoDirParts(id) {
+    try {
+      const p = dash.projects.find(x => x.id === id), parts = []; let f = p && p.folderId ? dash.folders.find(x => x.id === p.folderId) : null, g = 0;
+      while (f && g++ < 20) { parts.unshift(folderSafe(f.name)); f = f.parentId ? dash.folders.find(x => x.id === f.parentId) : null; }
+      return parts;
+    } catch { return []; }
+  }
+  async function dbGet(storeName, key) {
+    const rec = await dbGetRaw(storeName, key);
+    if (storeName === 'project_files' && rec && !rec.imageSrc && rec.imageFile) {
+      const u = await readPhoto(rec.imageFile);
+      if (u) { photoWritten.set(key, { src:u, path:rec.imageFile }); return { ...rec, imageSrc:u }; }
+    }
+    return rec;
+  }
+  async function dbSet(storeName, key, val) {
+    if (storeName !== 'project_files' || !val || !val.imageSrc) return dbSetRaw(storeName, key, val);
+    const mode = photoMode(), rec = { ...val }; delete rec.imageFile;
+    if (mode === 'db') return dbSetRaw(storeName, key, rec);
+    const parts = photoDirParts(key), file = `foto_${key}.${photoExt(val.imageSrc)}`, name = [...parts, file].join('/'); let ok = false;
+    try {
+      if (dirs.photo && await dirPerm(dirs.photo, false)) {
+        const c = photoWritten.get(key);
+        if (!c || c.src !== val.imageSrc || c.path !== name) {
+          const old = (await dbGetRaw(storeName, key))?.imageFile;
+          await writeToDir(await photoDirHandle(parts, true), file, dataUrlToBlob(val.imageSrc));
+          photoWritten.set(key, { src:val.imageSrc, path:name });
+          if (old && old !== name) await removePhoto(old);
+        }
+        ok = true;
+      }
+    } catch { ok = false; }
+    if (ok) { rec.imageFile = name; if (mode === 'folder') rec.imageSrc = null; }
+    else if (!photoWarned) { photoWarned = true; showToast('Pasta das fotos indisponível: a foto foi mantida no app.'); }
+    return dbSetRaw(storeName, key, rec);
+  }
+  async function dbDel(storeName, key) {
+    if (storeName === 'project_files') {
+      try { const r = await dbGetRaw(storeName, key); if (r && r.imageFile && dirs.photo && await dirPerm(dirs.photo, false)) await removePhoto(r.imageFile); } catch {}
+      photoWritten.delete(key);
+    }
+    return dbDelRaw(storeName, key);
   }
 
   // IMAGE COMPRESSION (OTIMIZA FOTOS PESADAS DA CÂMERA)
@@ -710,10 +831,10 @@
     const src = await compressImageDataUrl(rawSrc);
     const thumb = await makeThumbFromDataUrl(src);
     const id = uid();
-    await dbSet('project_files', id, { imageSrc:src, unit:state.unit||'mm', decimals:state.decimals??0, dimStyle:'inline', lockTextSize:false, lockedZoom:1, ref1d:null, persp:null, items:[] });
     dash.projects.push({ id, folderId:dash.currentFolderId, name:name||'Foto', updatedAt:Date.now(), thumb, itemCount:0 });
+    await dbSet('project_files', id, { imageSrc:src, unit:cfg.unit||'mm', decimals:cfg.decimals??0, dimStyle:cfg.dimStyle||'inline', lockTextSize:false, lockedZoom:1, ref1d:null, persp:null, items:[] });
     await saveMeta();
-    if (openNow) openProjectInEditor(id); else renderDashboard();
+    if (openNow && cfg.openAfterImport) openProjectInEditor(id); else renderDashboard();
   }
   function readFileAsDataURL(f) { return new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f);}); }
   document.getElementById('dashCamInput').addEventListener('change', async e => { const f=e.target.files[0]; e.target.value=''; if(f) await addImageProject(await readFileAsDataURL(f),'Foto',true); });
@@ -756,7 +877,8 @@
       {label:'⏱ Recentes',action:()=>{dash.recentMode=true;renderDashboard();}},
       {label:'🌓 Tema Claro/Escuro',action:()=>toggleTheme()},
       {label:'☁ Exportar Backup',action:()=>exportAllBackup()},
-      {label:'📥 Importar Backup/JSON',action:()=>document.getElementById('dashBackupInput').click()}
+      {label:'📥 Importar Backup/JSON',action:()=>document.getElementById('dashBackupInput').click()},
+      {label:'⚙ Definições',action:()=>openSettings()}
     ]);
   };
   window.openDashOverflow = e => {
@@ -789,8 +911,8 @@
         {label:'📁 Mover para pasta',action:()=>moveProjectPrompt(p)},
         {label:'📋 Duplicar',action:async()=>{
           const data=await dbGet('project_files',id); if(!data)return;
-          const nid=uid(); await dbSet('project_files',nid,JSON.parse(JSON.stringify(data)));
-          dash.projects.push({id:nid,folderId:p.folderId,name:p.name+' (cópia)',updatedAt:Date.now(),thumb:p.thumb,itemCount:p.itemCount});
+          const nid=uid(); dash.projects.push({id:nid,folderId:p.folderId,name:p.name+' (cópia)',updatedAt:Date.now(),thumb:p.thumb,itemCount:p.itemCount});
+          await dbSet('project_files',nid,JSON.parse(JSON.stringify(data)));
           await saveMeta(); renderDashboard();
         }},
         {label:'🗑 Excluir',danger:true,action:async()=>{if(confirm(`Excluir "${p.name}"?`)){dash.projects=dash.projects.filter(x=>x.id!==id);await dbDel('project_files',id);await saveMeta();renderDashboard();}}}
@@ -817,8 +939,8 @@
       const data = await dbGet('project_files', p.id);
       fullProjects.push({ ...p, ...(data||{}) });
     }
-    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({backupVersion:2,folders:dash.folders,projects:fullProjects,notes:dash.notes})],{type:'application/json'}));
-    a.download=`measurelens-backup-${Date.now()}.json`; a.click();
+    const blob=new Blob([JSON.stringify({backupVersion:2,folders:dash.folders,projects:fullProjects,notes:dash.notes})],{type:'application/json'}), fname=`measurelens-backup-${Date.now()}.json`;
+    if(!(await saveOut('proj',blob,fname))) downloadBlob(blob,fname);
   };
   async function importBackupOrProject(txt) {
     try {
@@ -843,7 +965,9 @@
   // EDITOR LIFECYCLE
   async function openProjectInEditor(id) {
     const meta = dash.projects.find(x=>x.id===id); if(!meta) return;
-    const p = await dbGet('project_files', id);
+    let p = await dbGet('project_files', id);
+    if (p && !p.imageSrc && p.imageFile && dirs.photo && await dirPerm(dirs.photo, true)) p = await dbGet('project_files', id);
+    if (p && !p.imageSrc && p.imageFile) { alert('A foto deste projeto está na pasta' + (dirs.photo ? ' \"' + dirs.photo.name + '\"' : ' das fotos') + ' (arquivo ' + p.imageFile + ') e não foi possível acessá-la. Vá em Definições → Armazenamento, escolha/permita a pasta e tente de novo.'); return; }
     if (!p || !p.imageSrc) { alert('Dados do projeto não encontrados.'); return; }
     dash.activeProjectId = id;
     document.getElementById('editorProjName').textContent = meta.name;
@@ -881,7 +1005,7 @@
     await saveMeta();
   }
   window.backToDashboard = async () => {
-    clearTimeout(autoSaveTimer); await syncActiveProjectToDB(); dash.activeProjectId=null;
+    const _aid=dash.activeProjectId; clearTimeout(autoSaveTimer); await syncActiveProjectToDB(); dash.activeProjectId=null; mirrorProject(_aid,true);
     document.getElementById('editorView').classList.add('hidden');
     document.getElementById('dashView').classList.remove('hidden');
     renderDashboard();
@@ -907,7 +1031,7 @@
     buildColorPalette(); buildBgColorPalette(); updateQuickToolIcon();
     window.addEventListener('resize', resizeCanvas);
     new ResizeObserver(resizeCanvas).observe(stageWrap);
-    bindEvents(); loadWorkspace();
+    bindEvents(); loadSettings().finally(loadWorkspace);
   }
 
   function buildColorPalette() {
@@ -1191,16 +1315,17 @@
   };
   window.openEditorOverflow = e => {
     e.stopPropagation(); closePopovers(); const r=e.currentTarget.getBoundingClientRect();
-    showCtxMenu(r.right-220,r.top-330,[
+    showCtxMenu(r.right-220,r.top-362,[
       {label:state.lockTextSize?'🔒 Destravar tamanho do texto':'🔓 Travar tamanho do texto',action:()=>toggleLockTextSize()},
       {label:'↷ Refazer',action:()=>redo()},
       {label:`📏 Unidade (${state.unit})`,action:()=>cycleUnit()},
       {label:'📋 Lista de Resultados',action:()=>openResultsModal()},
-      {label:state.snap?'🧲 Desativar Snap':'🧲 Ativar Snap',action:()=>{state.snap=!state.snap;}},
-      {label:state.loupe?'🔍 Desativar Lupa':'🔍 Ativar Lupa',action:()=>{state.loupe=!state.loupe;}},
+      {label:state.snap?'🧲 Desativar Snap':'🧲 Ativar Snap',action:()=>{setCfg('snap',!state.snap);}},
+      {label:state.loupe?'🔍 Desativar Lupa':'🔍 Ativar Lupa',action:()=>{setCfg('loupe',!state.loupe);}},
       {label:'⬇ Exportar PNG',action:()=>exportPNG()},
       {label:'📊 Exportar CSV',action:()=>exportCSV()},
       {label:'💾 Salvar JSON',action:()=>saveProjectFile()},
+      {label:'⚙ Definições',action:()=>openSettings()},
       {label:'← Voltar às Pastas',action:()=>backToDashboard()}
     ]);
   };
@@ -1424,22 +1549,34 @@
   }
 
   // EXPORTS & MODAL
-  window.exportPNG = () => {
+  window.exportPNG = async () => {
     if(!state.image)return;
-    const out=document.createElement('canvas');out.width=state.imgW;out.height=state.imgH;
-    const oc=out.getContext('2d');oc.drawImage(state.image,0,0);renderAnnotations(oc,true);
-    const a=document.createElement('a');a.download=`medicao-${Date.now()}.png`;a.href=out.toDataURL('image/png');a.click();
+    const maxD=Math.max(state.imgW,state.imgH), sc=(cfg.exportMaxDim>0&&maxD>cfg.exportMaxDim)?cfg.exportMaxDim/maxD:1;
+    const ow=Math.round(state.imgW*sc), oh=Math.round(state.imgH*sc);
+    const co=cfg.company||{}, lines=[co.name,[co.resp,co.phone,co.contact].filter(Boolean).join('  ·  ')].filter(Boolean);
+    const withBar=cfg.exportCompany&&lines.length>0, fs=Math.max(12,Math.round(Math.max(ow,oh)*0.022)), bh=withBar?Math.round(fs*(lines.length*1.5+0.9)):0;
+    const out=document.createElement('canvas');out.width=ow;out.height=oh+bh;const oc=out.getContext('2d');
+    oc.save();oc.scale(sc,sc);oc.drawImage(state.image,0,0);renderAnnotations(oc,true);oc.restore();
+    if(bh){oc.fillStyle='#202124';oc.fillRect(0,oh,ow,bh);oc.textBaseline='middle';lines.forEach((t,i)=>{oc.font=`${i===0?'700':'400'} ${fs}px sans-serif`;oc.fillStyle=i===0?'#ffffff':'#c9ced6';oc.fillText(t,fs*0.8,oh+fs*0.45+fs*1.5*(i+0.5),ow-fs*1.6);});}
+    const jpeg=cfg.exportFormat==='jpeg', mime=jpeg?'image/jpeg':'image/png';
+    const blob=await new Promise(r=>out.toBlob(r,mime,cfg.exportQuality)); if(!blob)return;
+    const pn=((dash.projects.find(x=>x.id===dash.activeProjectId)||{}).name||'medicao').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'_').slice(0,40);
+    const name=`${pn}-${new Date().toISOString().slice(0,10)}.${jpeg?'jpg':'png'}`;
+    if(await saveOut('img',blob,name))return;
+    if(cfg.exportShare&&navigator.canShare){const f=new File([blob],name,{type:mime});if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:pn});return;}catch(e){if(e&&e.name==='AbortError')return;}}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   };
-  window.exportCSV = () => {
-    let csv='Tipo,Rotulo,Medida\n';
-    state.items.forEach(it=>{const s=getItemSummary(it);csv+=`"${it.type}","${s.title.replace(/"/g,'""')}","${s.val.replace(/"/g,'""')}"\n`;});
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download=`medicoes-${Date.now()}.csv`;a.click();
+  window.exportCSV = async () => {
+    const sep=cfg.csvSep||',', q=v=>`"${String(v).replace(/"/g,'""')}"`;
+    let csv=['Tipo','Rotulo','Medida'].join(sep)+'\n';
+    state.items.forEach(it=>{const s=getItemSummary(it);csv+=[q(it.type),q(s.title),q(s.val)].join(sep)+'\n';});
+    const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),fname=`medicoes-${Date.now()}.csv`;if(!(await saveOut('proj',blob,fname)))downloadBlob(blob,fname);
   };
-  window.saveProjectFile = () => {
+  window.saveProjectFile = async () => {
     if(!state.imageSrc)return;
     const p=dash.projects.find(x=>x.id===dash.activeProjectId);
-    const pl={version:1,name:p?.name||'Projeto',imageSrc:state.imageSrc,unit:state.unit,decimals:state.decimals,dimStyle:state.dimStyle,lockTextSize:state.lockTextSize,lockedZoom:state.lockedZoom,ref1d:state.ref1d,persp:state.persp?{pts:state.persp.pts,widthMm:state.persp.widthMm,heightMm:state.persp.heightMm}:null,items:state.items.map(it=>{const c={...it};delete c._pillBox;return c;})};
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(pl)],{type:'application/json'}));a.download=`${(p?.name||'projeto').replace(/[^a-z0-9_-]/gi,'_')}.json`;a.click();
+    const pl={version:1,id:p?.id,folderId:p?.folderId||null,name:p?.name||'Projeto',imageSrc:state.imageSrc,unit:state.unit,decimals:state.decimals,dimStyle:state.dimStyle,lockTextSize:state.lockTextSize,lockedZoom:state.lockedZoom,ref1d:state.ref1d,persp:state.persp?{pts:state.persp.pts,widthMm:state.persp.widthMm,heightMm:state.persp.heightMm}:null,items:state.items.map(it=>{const c={...it};delete c._pillBox;return c;})};
+    const blob=new Blob([JSON.stringify(pl)],{type:'application/json'}),fname=`${(p?.name||'projeto').replace(/[^a-z0-9_-]/gi,'_')}.json`;if(!(await saveOut('proj',blob,fname)))downloadBlob(blob,fname);
   };
 
   function openModal(title,desc,fields,infoOnly=false){
@@ -1470,6 +1607,450 @@
   function uid(){return Math.random().toString(36).slice(2,9);}
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
   function hexAlpha(hex,a){const m=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);return m?`rgba(${parseInt(m[1],16)},${parseInt(m[2],16)},${parseInt(m[3],16)},${a})`:`rgba(250,204,21,${a})`;}
+
+  // ===== DEFINIÇÕES =====
+  const CFG_DEFAULTS = {
+    unit:'mm', decimals:0, dimStyle:'inline',
+    snap:true, loupe:true, activeColor:'#fde047', activeWidth:2, activeFontSize:17, quickTool:'line', activeSymbol:'✓',
+    exportFormat:'png', exportQuality:0.92, exportMaxDim:0, exportShare:false, exportCompany:false, saveImgMode:'download', saveProjMode:'download', mirrorProjects:false, photoStore:'db',
+    theme:'dark', openAfterImport:true, sortBy:'date', csvSep:',', lastBackup:0,
+    company:{ name:'', resp:'', phone:'', contact:'' }
+  };
+  let cfg = JSON.parse(JSON.stringify(CFG_DEFAULTS));
+  const mqLight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+
+  async function loadSettings() {
+    try {
+      const s = await dbGet('store', 'settings_v1');
+      if (s && typeof s === 'object') cfg = { ...cfg, ...s, company:{ ...cfg.company, ...(s.company||{}) } };
+    } catch {}
+    await loadDirHandles();
+    applyCfgToState();
+  }
+  function saveCfg() { return Promise.resolve(dbSet('store', 'settings_v1', cfg)).catch(()=>{}); }
+  function applyTheme() {
+    const t = cfg.theme || 'dark', cl = document.body.classList;
+    const light = t === 'light' || (t === 'auto' && mqLight && mqLight.matches);
+    cl.toggle('light', !!light);
+    [...cl].filter(c => c.startsWith('theme-')).forEach(c => cl.remove(c));
+    if (t.startsWith('neon-')) cl.add('theme-' + t);
+    const mt = document.querySelector('meta[name="theme-color"]');
+    if (mt) mt.content = getComputedStyle(document.body).getPropertyValue('--olive').trim() || '#6c8e1c';
+    try { render(); } catch {}
+  }
+  if (mqLight && mqLight.addEventListener) mqLight.addEventListener('change', () => { if (cfg.theme === 'auto') applyTheme(); });
+  function applyCfgToState() {
+    state.unit = cfg.unit; state.decimals = cfg.decimals; state.dimStyle = cfg.dimStyle;
+    ['snap','loupe','activeColor','activeWidth','activeFontSize','quickTool','activeSymbol'].forEach(k => { state[k] = cfg[k]; });
+    dash.sortBy = cfg.sortBy;
+    document.getElementById('activeColorSquare').style.background = cfg.activeColor;
+    document.getElementById('topUnitBtn').textContent = state.unit;
+    buildColorPalette(); updateQuickToolIcon(); applyTheme();
+  }
+  window.setCfg = (k, v) => {
+    cfg[k] = v; saveCfg();
+    if (['snap','loupe','activeColor','activeWidth','activeFontSize','quickTool','activeSymbol'].includes(k)) {
+      state[k] = v;
+      if (k === 'activeColor') { document.getElementById('activeColorSquare').style.background = v; buildColorPalette(); }
+      if (k === 'quickTool') updateQuickToolIcon();
+    }
+    if (k === 'theme') applyTheme();
+    if (k === 'sortBy') { dash.sortBy = v; renderDashboard(); }
+  };
+  window.toggleTheme = () => setCfg('theme', document.body.classList.contains('light') ? 'dark' : 'light');
+
+  // Último backup
+  const _exportAllBackup = window.exportAllBackup;
+  window.exportAllBackup = async (...a) => { const r = await _exportAllBackup(...a); setCfg('lastBackup', Date.now()); return r; };
+
+  // ---- construção da interface ----
+  const ico = p => `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const SET_MENU = [
+    ['medidas','Medidas', ico('<rect x="2" y="7" width="20" height="10" rx="1"/><path d="M6 7v4M10 7v3M14 7v4M18 7v3"/>')],
+    ['bluetooth','Bluetooth', ico('<path d="M7 7l10 10-5 5V2l5 5L7 17"/>')],
+    ['editor','Editor', ico('<path d="M3 21l1-5L16 4l4 4L8 20l-5 1zM14 6l4 4"/>')],
+    ['simbolos','Símbolos', ico('<path d="M2.5 20L9 8l6.5 12h-13z"/><path d="M9 13v3M9 18v.1"/><circle cx="17" cy="7" r="4"/><path d="M15.2 7l1.3 1.3L19 5.8"/>')],
+    ['exportar','Exportar imagem', ico('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>')],
+    ['interface','Interface de usuário', ico('<rect x="4" y="3" width="16" height="7" rx="1.5"/><path d="M9 21v-8a1.5 1.5 0 013 0v3l5 1v4"/>')],
+    ['fluxo','Fluxo de Trabalho', ico('<rect x="5" y="2" width="14" height="5" rx="1.5"/><rect x="5" y="17" width="14" height="5" rx="1.5"/><path d="M12 7v10M9.5 14.5L12 17l2.5-2.5"/>')],
+    ['nuvem','Sincronização na nuvem', ico('<path d="M7 18a4.5 4.5 0 01-.5-9A6 6 0 0118 9.5 4 4 0 0117 18"/><path d="M12 21v-8M9 16l3-3 3 3"/>')],
+    ['armazenamento','Armazenamento', ico('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>')],
+    ['modelos','Modelos e tabelas de dados', ico('<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>')],
+    ['empresa','Empresa', ico('<rect x="4" y="3" width="10" height="18" rx="1"/><path d="M14 9h6v12h-6M7 7h4M7 11h4M7 15h4"/>')],
+    ['informacao','Informação', ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/>')]
+  ];
+  const THEMES = [
+    ['dark','Escuro','#262626','#8ab82c'], ['light','Claro','#e5e7eb','#6c8e1c'], ['auto','Automático',null,'#8ab82c'],
+    ['neon-cyan','Neon Ciano','#0a1120','#00e5ff'], ['neon-pink','Neon Rosa','#150a1c','#ff2bd6'], ['neon-green','Neon Verde','#09140c','#39ff14'],
+    ['neon-purple','Neon Roxo','#0e0a1f','#a855ff'], ['neon-amber','Neon Âmbar','#130d04','#ffb000']
+  ];
+  const SYMS = ['✓','✗','⚠','★','⚡','💧','🔥','📌'];
+  const SET_PAGES = {
+    medidas: [
+      { t:'choice', k:'unit', label:'Unidade padrão', opts:[['mm','mm'],['cm','cm'],['m','m'],['in','in'],['ft','ft']] },
+      { t:'choice', k:'decimals', label:'Casas decimais', opts:[[0,'0'],[1,'1'],[2,'2'],[3,'3']] },
+      { t:'choice', k:'dimStyle', label:'Estilo do valor da cota', opts:[['inline','Texto na linha'],['pill','Balão com borda']] },
+      { t:'info', text:'Valem para os novos projetos. Cada projeto guarda a própria unidade (botão da unidade no editor).' }
+    ],
+    bluetooth: [
+      { t:'dyn', fn: sec => { sec.append(el('div','set-info', ('bluetooth' in navigator) ? 'Este navegador suporta Web Bluetooth.' : 'Este navegador não suporta Web Bluetooth (ex.: Safari no iPhone).')); } },
+      { t:'info', text:'A integração com trena ou medidor a laser por Bluetooth ainda não está disponível no MeasureLens.' }
+    ],
+    editor: [
+      { t:'switch', k:'snap', label:'Snap (ímã)', desc:'Os pontos grudam em pontos já marcados.' },
+      { t:'switch', k:'loupe', label:'Lupa', desc:'Mostra uma lupa ao arrastar pontos.' },
+      { t:'choice', k:'activeWidth', label:'Espessura da linha padrão', opts:[[1,'1px'],[2,'2px'],[3,'3px'],[4,'4px'],[5,'5px']] },
+      { t:'choice', k:'activeFontSize', label:'Tamanho do texto padrão', opts:[[14,'Pequeno'],[17,'Médio'],[22,'Grande']] },
+      { t:'color', k:'activeColor', label:'Cor padrão das anotações' },
+      { t:'choice', k:'quickTool', label:'Ferramenta rápida padrão', opts:[['line','Linha'],['chain','Cadeia'],['rect','Retângulo'],['poly','Polígono'],['angle','Ângulo']] }
+    ],
+    simbolos: [
+      { t:'choice', k:'activeSymbol', label:'Símbolo padrão', opts:SYMS.map(s=>[s,s]) },
+      { t:'info', text:'É o símbolo usado pela ferramenta Símbolo. No editor você também pode trocá-lo a qualquer momento.' }
+    ],
+    exportar: [
+      { t:'choice', k:'exportFormat', label:'Formato', opts:[['png','PNG'],['jpeg','JPEG']] },
+      { t:'choice', k:'exportQuality', label:'Qualidade do JPEG', opts:[[0.7,'70%'],[0.85,'85%'],[0.92,'92%'],[1,'100%']] },
+      { t:'choice', k:'exportMaxDim', label:'Tamanho máximo da imagem', opts:[[0,'Original'],[4096,'4096 px'],[2048,'2048 px'],[1280,'1280 px']] },
+      { t:'switch', k:'exportShare', label:'Compartilhar ao exportar', desc:'Abre o menu de compartilhar do celular (WhatsApp, e-mail…). Se não houver suporte, baixa o arquivo.' },
+      { t:'switch', k:'exportCompany', label:'Faixa com dados da empresa', desc:'Adiciona um rodapé na imagem com os dados preenchidos em Empresa.' }
+    ],
+    interface: [
+      { t:'themes', label:'Tema', filter:id=>!id.startsWith('neon') },
+      { t:'themes', label:'Neon', desc:'Fundo escuro com cores vibrantes e brilho nos destaques.', filter:id=>id.startsWith('neon') }
+    ],
+    fluxo: [
+      { t:'switch', k:'openAfterImport', label:'Abrir no editor após importar uma foto', desc:'Vale para foto da câmera e importação de uma única imagem.' },
+      { t:'choice', k:'sortBy', label:'Ordenação das pastas e fotos', opts:[['date','Data'],['name','Nome']] }
+    ],
+    nuvem: [
+      { t:'info', text:'O MeasureLens funciona 100% offline e não tem conta nem nuvem: seus projetos ficam neste aparelho. Para guardar uma cópia ou levar para outro celular, use o backup.' },
+      { t:'dyn', fn: sec => { sec.append(el('div','set-info', cfg.lastBackup ? 'Último backup: ' + new Date(cfg.lastBackup).toLocaleString('pt-BR') : 'Nenhum backup feito ainda.')); } },
+      { t:'btn', label:'Exportar backup completo', run:()=>exportAllBackup().then(()=>showSettingsPage('nuvem')) },
+      { t:'btn', label:'Importar backup', run:()=>document.getElementById('dashBackupInput').click() }
+    ],
+    armazenamento: [
+      { t:'dyn', fn: photoSection },
+      { t:'dyn', fn: sec => destSection(sec, 'img') },
+      { t:'dyn', fn: sec => destSection(sec, 'proj') },
+      { t:'info', text:'As cotas e medições ficam sempre dentro do app, neste aparelho. A foto do projeto segue a opção escolhida acima; as pastas de exportação recebem as imagens exportadas e uma cópia dos projetos.' },
+      { t:'dyn', fn: storageInfo }
+    ],
+    modelos: [
+      { t:'btn', label:'Abrir modelos (matrizes e telas em branco)', run:()=>{ closeSettings(); openTemplatesModal(); } },
+      { t:'choice', k:'csvSep', label:'Separador do CSV', desc:'O Excel em português costuma pedir ponto e vírgula.', opts:[[',','Vírgula'],[';','Ponto e vírgula'],['\t','Tabulação']] },
+      { t:'info', text:'Lista de resultados e CSV ficam no editor: menu ⋮ → Lista de Resultados / Exportar CSV.' }
+    ],
+    empresa: [
+      { t:'text', k:'company.name', label:'Nome da empresa', ph:'Ex.: Marcenaria Silva' },
+      { t:'text', k:'company.resp', label:'Responsável', ph:'Ex.: João Silva' },
+      { t:'text', k:'company.phone', label:'Telefone', ph:'(00) 00000-0000' },
+      { t:'text', k:'company.contact', label:'E-mail ou site', ph:'contato@empresa.com' },
+      { t:'info', text:'Estes dados aparecem como faixa na imagem exportada quando a opção está ligada em Exportar imagem.' }
+    ],
+    informacao: [
+      { t:'dyn', fn: sec => {
+        const sa = window.matchMedia && matchMedia('(display-mode: standalone)').matches;
+        const sw = ('serviceWorker' in navigator) && navigator.serviceWorker.controller;
+        const d = el('div','set-info','MeasureLens Pro — medição de cotas, áreas e ângulos em fotos.\nInstalado como app: ' + (sa ? 'sim' : 'não') + '\nModo offline: ' + (sw ? 'ativo' : 'indisponível nesta abertura'));
+        d.style.whiteSpace = 'pre-line'; sec.append(d);
+      } },
+      { t:'btn', label:'Ajuda', run:()=>showHelpModal() },
+      { t:'btn', label:'Buscar atualização e recarregar', run: async()=>{ try{ const r = await navigator.serviceWorker.getRegistration(); if(r) await r.update(); }catch{} location.reload(); } }
+    ]
+  };
+
+  function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function cfgGet(k) { if (k.includes('.')) { const [a,b] = k.split('.'); return cfg[a][b]; } return cfg[k]; }
+  function cfgPut(k, v) { if (k.includes('.')) { const [a,b] = k.split('.'); cfg[a][b] = v; saveCfg(); } else setCfg(k, v); }
+  function buildSettingItem(it) {
+    const sec = el('div', 'set-sec');
+    if (it.t === 'switch') {
+      const row = el('label', 'set-sw'), tx = el('div', 'set-sw-tx');
+      tx.append(el('div','set-lbl',it.label)); if (it.desc) tx.append(el('div','set-desc',it.desc));
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!cfgGet(it.k); cb.onchange = () => cfgPut(it.k, cb.checked);
+      row.append(tx, cb, el('span','set-slider')); sec.append(row);
+    } else if (it.t === 'choice') {
+      sec.append(el('div','set-lbl',it.label)); if (it.desc) sec.append(el('div','set-desc',it.desc));
+      const box = el('div','pill-choices');
+      it.opts.forEach(([v, lb]) => {
+        const b = el('button', 'choice-pill' + (cfgGet(it.k) === v ? ' active' : ''), lb === '\t' ? 'Tab' : lb);
+        b.onclick = () => { cfgPut(it.k, v); box.querySelectorAll('.choice-pill').forEach(x => x.classList.remove('active')); b.classList.add('active'); };
+        box.append(b);
+      });
+      sec.append(box);
+    } else if (it.t === 'themes') {
+      sec.append(el('div','set-lbl',it.label)); if (it.desc) sec.append(el('div','set-desc',it.desc));
+      const grid = el('div','set-themes');
+      THEMES.filter(x => it.filter(x[0])).forEach(([id, lb, bg, ac]) => {
+        const c = el('button','set-theme' + (cfg.theme === id ? ' active' : '')); c.dataset.id = id; c.style.setProperty('--tc', ac);
+        const pv = el('span','set-theme-pv'); pv.style.background = bg || 'linear-gradient(90deg,#262626 50%,#e5e7eb 50%)'; pv.append(el('i'));
+        c.append(pv, el('span','',lb));
+        c.onclick = () => { setCfg('theme', id); document.querySelectorAll('#setBody .set-theme').forEach(x => x.classList.toggle('active', x.dataset.id === id)); };
+        grid.append(c);
+      });
+      sec.append(grid);
+    } else if (it.t === 'color') {
+      sec.append(el('div','set-lbl',it.label));
+      const box = el('div','pill-choices');
+      COLORS.forEach(c => {
+        const s = el('div', 'swatch' + (c === cfgGet(it.k) ? ' active' : '')); s.style.background = c;
+        s.onclick = () => { cfgPut(it.k, c); box.querySelectorAll('.swatch').forEach(x => x.classList.remove('active')); s.classList.add('active'); };
+        box.append(s);
+      });
+      sec.append(box);
+    } else if (it.t === 'text') {
+      sec.append(el('div','set-lbl',it.label));
+      const i = el('input'); i.type = 'text'; i.placeholder = it.ph || ''; i.value = cfgGet(it.k) || '';
+      i.oninput = () => cfgPut(it.k, i.value); sec.append(i);
+    } else if (it.t === 'btn') {
+      const b = el('button','primary',it.label); b.style.justifyContent = 'center'; b.onclick = it.run; sec.append(b);
+    } else if (it.t === 'info') {
+      sec.append(el('div','set-info',it.text));
+    } else if (it.t === 'dyn') {
+      it.fn(sec);
+    }
+    return sec;
+  }
+  async function storageInfo(sec) {
+    const fmt = b => b > 1e9 ? (b/1e9).toFixed(2) + ' GB' : (b/1e6).toFixed(1) + ' MB';
+    let txt = `Projetos: ${dash.projects.length} · Pastas: ${dash.folders.length} · Notas: ${dash.notes.length}`;
+    try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); txt += `\nEm uso: ${fmt(e.usage||0)} de ${fmt(e.quota||0)} disponíveis`; } } catch {}
+    let persisted = null; try { persisted = await navigator.storage.persisted(); } catch {}
+    if (persisted === true) txt += '\nArmazenamento persistente: ativo (o navegador não apaga seus dados sozinho).';
+    else if (persisted === false) txt += '\nArmazenamento persistente: inativo (o navegador pode apagar dados se faltar espaço).';
+    const d = el('div','set-info',txt); d.style.whiteSpace = 'pre-line'; sec.append(d);
+    if (persisted === false && navigator.storage.persist) {
+      const b = el('button','primary','Ativar armazenamento persistente'); b.style.justifyContent = 'center';
+      b.onclick = async () => { const ok = await navigator.storage.persist().catch(()=>false); alert(ok ? 'Armazenamento persistente ativado.' : 'O navegador não concedeu. Instalar o app na tela inicial costuma ajudar.'); showSettingsPage('armazenamento'); };
+      sec.append(b);
+    }
+  }
+
+  // ===== DESTINO DE GRAVAÇÃO (pasta escolhida) =====
+  const FS_DIR_OK = typeof window.showDirectoryPicker === 'function';
+  const FS_SAVE_OK = typeof window.showSaveFilePicker === 'function';
+  async function loadDirHandles() {
+    for (const k of ['img','proj','photo']) { try { const h = await dbGet('store', 'dirh_' + k); if (h && h.kind === 'directory') dirs[k] = h; } catch {} }
+  }
+  async function dirPerm(h, ask) {
+    if (!h) return false;
+    try {
+      const o = { mode:'readwrite' };
+      if (!h.queryPermission || (await h.queryPermission(o)) === 'granted') return true;
+      if (ask && h.requestPermission) return (await h.requestPermission(o)) === 'granted';
+    } catch {}
+    return false;
+  }
+  async function pickDir(k) {
+    try {
+      const h = await window.showDirectoryPicker({ id:'ml-' + k, mode:'readwrite' });
+      dirs[k] = h; await dbSet('store', 'dirh_' + k, h); return true;
+    } catch (e) { if (e && e.name !== 'AbortError') alert('Não foi possível escolher a pasta: ' + (e.message || e)); return false; }
+  }
+  async function writeToDir(dir, name, blob) {
+    const fh = await dir.getFileHandle(name, { create:true }), w = await fh.createWritable();
+    try { await w.write(blob); } finally { await w.close(); }
+  }
+  function downloadBlob(blob, name) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  let toastTimer = null;
+  function showToast(msg) {
+    let t = document.getElementById('mlToast');
+    if (!t) { t = el('div','ml-toast'); t.id = 'mlToast'; document.body.append(t); }
+    t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
+  // true = já tratado (gravou ou o usuário cancelou); false = quem chamou faz o download normal
+  async function saveOut(kind, blob, name) {
+    const mode = kind === 'img' ? cfg.saveImgMode : cfg.saveProjMode;
+    if (mode === 'folder' && dirs[kind]) {
+      if (await dirPerm(dirs[kind], true)) {
+        try { await writeToDir(dirs[kind], name, blob); showToast(`Salvo em "${dirs[kind].name}": ${name}`); return true; }
+        catch { showToast('Falha ao gravar na pasta. Baixando o arquivo.'); }
+      } else showToast('Sem permissão na pasta. Baixando o arquivo.');
+    } else if (mode === 'ask' && FS_SAVE_OK) {
+      try {
+        const ext = '.' + name.split('.').pop(), mime = (blob.type || 'application/octet-stream').split(';')[0];
+        const h = await window.showSaveFilePicker({ suggestedName:name, types:[{ description:'Arquivo', accept:{ [mime]:[ext] } }] });
+        const w = await h.createWritable(); await w.write(blob); await w.close(); showToast('Arquivo salvo.'); return true;
+      } catch (e) { if (e && e.name === 'AbortError') return true; }
+    }
+    return false;
+  }
+  const safeName = s => String(s || 'projeto').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  async function mirrorProject(id, interactive, force) {
+    if (!id || !dirs.proj) return false;
+    if (!force && !(cfg.saveProjMode === 'folder' && cfg.mirrorProjects)) return false;
+    if (!(await dirPerm(dirs.proj, interactive))) return false;
+    const meta = dash.projects.find(x => x.id === id); if (!meta) return false;
+    const rec = await dbGet('project_files', id); if (!rec) return false;
+    const fname = `${safeName(meta.name)}__${meta.id}.json`;
+    try {
+      await writeToDir(dirs.proj, fname, new Blob([JSON.stringify({ version:1, id:meta.id, folderId:meta.folderId || null, name:meta.name, ...rec })], { type:'application/json' }));
+      if (meta.mirrorFile && meta.mirrorFile !== fname) { try { await dirs.proj.removeEntry(meta.mirrorFile); } catch {} }
+      if (meta.mirrorFile !== fname) { meta.mirrorFile = fname; await saveMeta(); }
+      return true;
+    } catch { return false; }
+  }
+  async function mirrorAll() {
+    if (!(await dirPerm(dirs.proj, true))) { alert('Sem permissão na pasta.'); return; }
+    if (dash.activeProjectId) await syncActiveProjectToDB();
+    let n = 0; for (const p of dash.projects) { if (await mirrorProject(p.id, true, true)) n++; }
+    showToast(`${n} projeto(s) salvos na pasta`);
+  }
+  async function importFromFolder() {
+    if (!dirs.proj || !(await dirPerm(dirs.proj, true))) { alert('Sem permissão na pasta.'); return; }
+    let add = 0, skip = 0, bad = 0;
+    for await (const [name, h] of dirs.proj.entries()) {
+      if (h.kind !== 'file' || !/\.json$/i.test(name)) continue;
+      try {
+        const d = JSON.parse(await (await h.getFile()).text());
+        if (!d.imageSrc || d.backupVersion) continue;
+        if (d.id ? dash.projects.some(x => x.id === d.id) : dash.projects.some(x => x.name === d.name)) { skip++; continue; }
+        const pid = d.id || uid(), thumb = await makeThumbFromDataUrl(d.imageSrc);
+        await dbSet('project_files', pid, { imageSrc:d.imageSrc, unit:d.unit||'mm', decimals:d.decimals??0, dimStyle:d.dimStyle||'inline', lockTextSize:!!d.lockTextSize, lockedZoom:d.lockedZoom||1, ref1d:d.ref1d||null, persp:d.persp||null, items:d.items||[] });
+        const fid = d.folderId && dash.folders.some(f => f.id === d.folderId) ? d.folderId : null;
+        dash.projects.push({ id:pid, folderId:fid, name:d.name || 'Importado', updatedAt:Date.now(), thumb, itemCount:(d.items||[]).length, mirrorFile:name }); add++;
+      } catch { bad++; }
+    }
+    await saveMeta(); renderDashboard();
+    alert(`Importados: ${add}\nJá existiam (ignorados): ${skip}` + (bad ? `\nArquivos inválidos: ${bad}` : ''));
+  }
+  // grava ao sair do app (corrige perda de dados no autosave de 400 ms) e atualiza a cópia na pasta
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden' || !dash.activeProjectId) return;
+    const aid = dash.activeProjectId; clearTimeout(autoSaveTimer);
+    syncActiveProjectToDB().then(() => mirrorProject(aid, false)).catch(() => {});
+  });
+
+
+  function photoSection(sec) {
+    const again = () => showSettingsPage('armazenamento', true), mode = photoMode();
+    sec.append(el('div','set-lbl','Foto do projeto (imagem editada)'));
+    sec.append(el('div','set-desc','Onde guardar a foto original de cada projeto. As cotas e a miniatura ficam sempre no app.'));
+    const opts = [['db','Só no app']]; if (FS_DIR_OK) opts.push(['folder','Só na pasta'], ['both','Ambos']);
+    const box = el('div','pill-choices');
+    opts.forEach(([v, lb]) => {
+      const b = el('button','choice-pill' + (mode === v ? ' active' : ''), lb);
+      b.onclick = async () => {
+        if (v !== 'db') {
+          if (!dirs.photo && !(await pickDir('photo'))) return;
+          if (!(await dirPerm(dirs.photo, true))) { alert('Sem permissão na pasta.'); return; }
+        }
+        photoWarned = false; setCfg('photoStore', v); again();
+      };
+      box.append(b);
+    });
+    sec.append(box);
+    if (!FS_DIR_OK) { sec.append(el('div','set-info','Este navegador não permite escolher uma pasta (ex.: iPhone/Safari e Firefox). As fotos ficam só no app.')); return; }
+    const desc = { db:'As fotos ficam dentro do app (IndexedDB), como antes.', folder:'A foto vai para a pasta e sai do banco do app (economiza espaço). Se a pasta ficar sem acesso, o app mantém a foto no banco por segurança.', both:'A foto fica no banco e também é copiada para a pasta (backup extra).' };
+    sec.append(el('div','set-info', desc[mode] + (mode !== 'db' ? '\nA foto é salva numa subpasta com o mesmo nome da pasta do projeto no app (ex.: Cliente/Cozinha/foto_….jpg). Projetos sem pasta ficam na raiz.' : ''))); sec.lastChild.style.whiteSpace = 'pre-line';
+    if (dirs.photo) {
+      const st = el('div','set-info','Pasta das fotos: ' + dirs.photo.name); sec.append(st);
+      const row = el('div','pill-choices'); sec.append(row);
+      const chg = el('button','choice-pill','Trocar pasta'); chg.onclick = async () => { if (await pickDir('photo')) { photoWritten.clear(); again(); } }; row.append(chg);
+      dirPerm(dirs.photo, false).then(ok => {
+        if (ok) return; st.textContent += ' (precisa de permissão)';
+        const b = el('button','choice-pill','Permitir acesso'); b.onclick = async () => { await dirPerm(dirs.photo, true); again(); }; row.append(b);
+      });
+      const a = el('button','primary','Aplicar aos projetos existentes (e reorganizar em subpastas)'); a.style.justifyContent = 'center'; a.onclick = applyPhotoStore; sec.append(a);
+      sec.append(el('div','set-info','Se mover um projeto para outra pasta no app, a foto muda de subpasta no próximo salvamento ou ao tocar em "Aplicar". Ao trocar a pasta das fotos, copie antes as subpastas e arquivos para a nova pasta. Ao voltar para "Só no app", as fotos são trazidas de volta para o banco (os arquivos da pasta não são apagados).'));
+    }
+  }
+  async function applyPhotoStore() {
+    const mode = photoMode();
+    if (mode !== 'db' && !(await dirPerm(dirs.photo, true))) { alert('Sem permissão na pasta.'); return; }
+    if (mode === 'db' && dirs.photo) await dirPerm(dirs.photo, true);
+    if (dash.activeProjectId) await syncActiveProjectToDB();
+    photoWritten.clear(); let n = 0, miss = 0;
+    for (const p of dash.projects) {
+      const rec = await dbGet('project_files', p.id);
+      if (!rec || !rec.imageSrc) { miss++; continue; }
+      await dbSet('project_files', p.id, rec); n++;
+    }
+    showToast(`${n} foto(s) atualizada(s)` + (miss ? ` · ${miss} sem acesso` : ''));
+  }
+
+  function destSection(sec, k) {
+    const isImg = k === 'img', mk = isImg ? 'saveImgMode' : 'saveProjMode', again = () => showSettingsPage('armazenamento', true);
+    sec.append(el('div','set-lbl', isImg ? 'Imagens exportadas' : 'Projetos, backups e tabelas'));
+    sec.append(el('div','set-desc', isImg ? 'PNG ou JPEG com as medições.' : 'Arquivo .json do projeto, backup completo e CSV.'));
+    const opts = [['download','Downloads']]; if (FS_DIR_OK) opts.push(['folder','Pasta']); if (FS_SAVE_OK) opts.push(['ask','Perguntar']);
+    const box = el('div','pill-choices');
+    opts.forEach(([v, lb]) => {
+      const b = el('button','choice-pill' + (cfg[mk] === v ? ' active' : ''), lb);
+      b.onclick = async () => { if (v === 'folder' && !dirs[k] && !(await pickDir(k))) return; setCfg(mk, v); again(); };
+      box.append(b);
+    });
+    sec.append(box);
+    if (!FS_DIR_OK) sec.append(el('div','set-info','Este navegador não permite escolher uma pasta (ex.: iPhone/Safari e Firefox). Os arquivos vão para Downloads ou para o menu Compartilhar.'));
+    if (cfg[mk] === 'folder' && dirs[k]) {
+      const st = el('div','set-info','Pasta: ' + dirs[k].name); sec.append(st);
+      const row = el('div','pill-choices'); sec.append(row);
+      const chg = el('button','choice-pill','Trocar pasta'); chg.onclick = async () => { if (await pickDir(k)) again(); }; row.append(chg);
+      dirPerm(dirs[k], false).then(ok => {
+        if (ok) return; st.textContent += ' (precisa de permissão)';
+        const b = el('button','choice-pill','Permitir acesso'); b.onclick = async () => { await dirPerm(dirs[k], true); again(); }; row.append(b);
+      });
+      if (!isImg) {
+        const sw = buildSettingItem({ t:'switch', k:'mirrorProjects', label:'Manter cópia dos projetos na pasta', desc:'Ao sair do editor e ao fechar o app, o projeto é gravado na pasta como arquivo .json.' });
+        while (sw.firstChild) sec.append(sw.firstChild);
+        const a = el('button','primary','Salvar todos os projetos na pasta agora'); a.style.justifyContent = 'center'; a.onclick = mirrorAll; sec.append(a);
+        const i = el('button','primary','Importar projetos da pasta'); i.style.justifyContent = 'center'; i.onclick = importFromFolder; sec.append(i);
+      }
+    }
+  }
+
+  // ---- navegação ----
+  let setOpen = false, setPage = null;
+  function showSettingsList() {
+    setPage = null; document.getElementById('setTitle').textContent = 'Definições';
+    const body = document.getElementById('setBody'); body.innerHTML = '';
+    SET_MENU.forEach(([id, label, icon]) => {
+      const r = el('div','set-row'), i = el('span','set-ico'); i.innerHTML = icon;
+      r.append(i, el('span','',label)); r.onclick = () => showSettingsPage(id); body.append(r);
+    });
+    body.scrollTop = 0;
+  }
+  function showSettingsPage(id, keep) {
+    setPage = id; const m = SET_MENU.find(x => x[0] === id);
+    document.getElementById('setTitle').textContent = m ? m[1] : 'Definições';
+    const body = document.getElementById('setBody'); body.innerHTML = '';
+    const st = body.scrollTop;
+    (SET_PAGES[id] || []).forEach(it => body.append(buildSettingItem(it)));
+    body.scrollTop = keep ? st : 0;
+  }
+  window.openSettings = () => {
+    if (setOpen) return; hideCtxMenu();
+    setOpen = true; document.getElementById('setView').classList.add('open');
+    try { history.pushState({ ml:'settings' }, ''); } catch {}
+    showSettingsList();
+  };
+  function closeSettings() {
+    if (!setOpen) return; setOpen = false; document.getElementById('setView').classList.remove('open');
+    try { if (history.state && history.state.ml === 'settings') history.back(); } catch {}
+  }
+  window.settingsBack = () => { if (setPage) showSettingsList(); else closeSettings(); };
+  window.addEventListener('popstate', () => {
+    if (!setOpen) return;
+    if (setPage) { showSettingsList(); try { history.pushState({ ml:'settings' }, ''); } catch {} }
+    else { setOpen = false; document.getElementById('setView').classList.remove('open'); }
+  });
+  window.openSettingsMenu = e => {
+    e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect();
+    showCtxMenu(r.right - 210, r.bottom + 4, [
+      { label:'↺ Restaurar padrões', action:() => {
+          if (!confirm('Restaurar todas as definições para o padrão? (Dados da empresa e backup são mantidos.)')) return;
+          const keep = { company:cfg.company, lastBackup:cfg.lastBackup };
+          cfg = { ...JSON.parse(JSON.stringify(CFG_DEFAULTS)), ...keep }; saveCfg(); applyCfgToState(); renderDashboard();
+          if (setPage) showSettingsPage(setPage); else showSettingsList();
+      } },
+      { label:'❓ Ajuda', action:() => showHelpModal() }
+    ]);
+  };
+
 
   init();
 })();
