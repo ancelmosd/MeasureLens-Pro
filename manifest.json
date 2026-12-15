@@ -1,0 +1,19 @@
+{
+  "name": "MeasureLens Pro",
+  "short_name": "MeasureLens",
+  "description": "Medição de cotas, áreas e perspectiva em fotos",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#202124",
+  "theme_color": "#6c8e1c",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
