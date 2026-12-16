@@ -295,7 +295,7 @@
     <div class="dash-right-tools">
       <button class="icon-btn" onclick="showHelpModal()" title="Ajuda"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M11 9h2V7h-2m1 13c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8m0-18A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2m-1 15h2v-6h-2v6Z"/></svg></button>
       <button class="icon-btn" onclick="document.getElementById('dashBackupInput').click()" title="Importar"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7M5 18v2h14v-2H5Z"/></svg></button>
-      <button class="icon-btn" onclick="exportAllBackup()" title="Backup"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96M14 13v4h-4v-4H7l5-5 5 5h-3Z"/></svg></button>
+      <button class="icon-btn" onclick="cloudBackupAndSync()" title="Sincronizar com a nuvem e fazer backup"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96M14 13v4h-4v-4H7l5-5 5 5h-3Z"/></svg></button>
     </div>
   </footer>
 </section>
@@ -639,6 +639,19 @@
     const p = dash.projects.find(x => x.id === id) || {}, data = { ...rec }; delete data.imageSrc; delete data.imageFile;
     return new Blob([JSON.stringify({ v:2, id, nome:p.name || '', pasta:photoDirParts(id), atualizado:p.updatedAt || Date.now(), ...data }, null, 1)], { type:'application/json' });
   }
+  function folderPathParts(fid) {
+    const parts = []; let f = dash.folders.find(x => x.id === fid), g = 0;
+    while (f && g++ < 20) { parts.unshift(folderSafe(f.name)); f = f.parentId ? dash.folders.find(x => x.id === f.parentId) : null; }
+    return parts;
+  }
+  // ao criar uma pasta no app, cria a mesma pasta no armazenamento escolhido (modos "Só na pasta" / "Ambos")
+  async function mirrorFolderCreate(fid) {
+    if (photoMode() === 'db' || !dirs.photo) return;
+    try {
+      if (!(await dirPerm(dirs.photo, false))) { showToast('Pasta criada no app. Para criar também no armazenamento, permita o acesso em Definições → Armazenamento.'); return; }
+      await photoDirHandle(folderPathParts(fid), true);
+    } catch {}
+  }
   let relocT = null;
   function schedulePhotoRelocate() {
     if (photoMode() === 'db') return; clearTimeout(relocT);
@@ -822,8 +835,10 @@
   window.createFolderPrompt = async () => {
     const res = await openModal('Nova Pasta','Crie uma pasta:',[{id:'name',label:'Nome da pasta',type:'text',value:'',placeholder:'Ex: Obra Centro'}]);
     if(!res?.name.trim()) return; dash.recentMode=false;
-    dash.folders.push({id:uid(),parentId:dash.currentFolderId,name:res.name.trim(),updatedAt:Date.now()});
+    const nf = {id:uid(),parentId:dash.currentFolderId,name:res.name.trim(),updatedAt:Date.now()};
+    dash.folders.push(nf);
     await saveMeta(); renderDashboard();
+    mirrorFolderCreate(nf.id);
   };
   async function createTextNotePrompt() {
     const res = await openModal('Nova Nota','Adicione anotações:',[{id:'title',label:'Título',type:'text',value:`Nota ${new Date().toLocaleDateString('pt-BR')}`},{id:'content',label:'Texto',type:'textarea',value:'',placeholder:'Observações...'}]);
@@ -2336,6 +2351,11 @@
     cloudBusy = false; cloudAutoDone = true;
     if (setOpen && setPage === 'nuvem') showSettingsPage('nuvem', true);
   }
+  window.cloudBackupAndSync = async () => {
+    try { await window.exportAllBackup(); } catch (e) { alert('Falha no backup: ' + (e && e.message || e)); }
+    if (cloudCfg().server === 'none') { showToast('Backup salvo no celular. Para sincronizar, configure a nuvem em Definições.'); return; }
+    await cloudSyncNow(true);
+  };
   async function cloudConnect() {
     const c = cloudCfg();
     try {
