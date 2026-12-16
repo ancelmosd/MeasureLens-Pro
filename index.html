@@ -590,7 +590,7 @@
   }
 
   // ===== FOTO DO PROJETO: banco / pasta / ambos =====
-  const dirs = { img:null, proj:null, photo:null };
+  const dirs = { img:null, proj:null, get photo() { return this.proj; }, set photo(v) {} };
   const photoWritten = new Map(); let photoWarned = false;
   const photoMode = () => { try { return cfg.photoStore || 'db'; } catch { return 'db'; } };
   const photoExt = src => { const m = /^data:image\/(\w+)/.exec(src || ''); const e = m ? m[1].toLowerCase() : 'jpeg'; return e === 'jpeg' ? 'jpg' : e; };
@@ -646,7 +646,7 @@
   }
   // ao criar uma pasta no app, cria a mesma pasta no armazenamento escolhido (modos "Só na pasta" / "Ambos")
   async function mirrorFolderCreate(fid) {
-    if (photoMode() === 'db' || !dirs.photo) return;
+    if ((photoMode() === 'db' && !mirrorOn()) || !dirs.photo) return;
     try {
       if (!(await dirPerm(dirs.photo, false))) { showToast('Pasta criada no app. Para criar também no armazenamento, permita o acesso em Definições → Armazenamento.'); return; }
       await photoDirHandle(folderPathParts(fid), true);
@@ -654,12 +654,12 @@
   }
   let relocT = null;
   function schedulePhotoRelocate() {
-    if (photoMode() === 'db') return; clearTimeout(relocT);
+    if (photoMode() === 'db' && !mirrorOn()) return; clearTimeout(relocT);
     relocT = setTimeout(async () => {
       for (const [id, c] of [...photoWritten]) {
         try {
           if (!dash.projects.some(x => x.id === id)) continue;
-          if ([...projectPath(id), 'foto.' + c.path.split('.').pop()].join('/') !== c.path) { const rec = await dbGet('project_files', id); if (rec) await dbSet('project_files', id, rec); }
+          if ([...projectPath(id), 'foto.' + c.path.split('.').pop()].join('/') !== c.path) { if (photoMode() !== 'db') { const rec = await dbGet('project_files', id); if (rec) await dbSet('project_files', id, rec); } else await mirrorProject(id, false); }
         } catch {}
       }
     }, 1500);
@@ -907,6 +907,7 @@
     dash.projects.push({ id, folderId:dash.currentFolderId, name:name||'Foto', updatedAt:Date.now(), thumb, itemCount:0 });
     await dbSet('project_files', id, { imageSrc:src, unit:cfg.unit||'mm', decimals:cfg.decimals??0, dimStyle:cfg.dimStyle||'inline', lockTextSize:false, lockedZoom:1, ref1d:null, persp:null, items:[] });
     await saveMeta();
+    mirrorProject(id, false);
     if (openNow && cfg.openAfterImport) openProjectInEditor(id); else renderDashboard();
   }
   function readFileAsDataURL(f) { return new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f);}); }
@@ -1954,17 +1955,20 @@
     return false;
   }
   const safeName = s => String(s || 'projeto').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  const mirrorOn = () => !!(cfg.saveProjMode === 'folder' && cfg.mirrorProjects && dirs.proj);
   async function mirrorProject(id, interactive, force) {
     if (!id || !dirs.proj) return false;
-    if (!force && !(cfg.saveProjMode === 'folder' && cfg.mirrorProjects)) return false;
+    if (!force && !mirrorOn()) return false;
     if (!(await dirPerm(dirs.proj, interactive))) return false;
     const meta = dash.projects.find(x => x.id === id); if (!meta) return false;
-    const rec = await dbGet('project_files', id); if (!rec) return false;
-    const fname = `${safeName(meta.name)}__${meta.id}.json`;
+    const rec = await dbGet('project_files', id); if (!rec || !rec.imageSrc) return false;
     try {
-      await writeToDir(dirs.proj, fname, new Blob([JSON.stringify({ version:1, id:meta.id, folderId:meta.folderId || null, name:meta.name, ...rec })], { type:'application/json' }));
-      if (meta.mirrorFile && meta.mirrorFile !== fname) { try { await dirs.proj.removeEntry(meta.mirrorFile); } catch {} }
-      if (meta.mirrorFile !== fname) { meta.mirrorFile = fname; await saveMeta(); }
+      const parts = projectPath(id), file = `foto.${photoExt(rec.imageSrc)}`, name = [...parts, file].join('/');
+      const d = await photoDirHandle(parts, true), c = photoWritten.get(id);
+      if (!c || c.src !== rec.imageSrc || c.path !== name) { await writeToDir(d, file, dataUrlToBlob(rec.imageSrc)); photoWritten.set(id, { src:rec.imageSrc, path:name }); }
+      if (meta.mirrorFile && meta.mirrorFile !== name) await removePhoto(meta.mirrorFile);
+      await writeToDir(d, 'medidas.json', medidasBlob(id, rec));
+      if (meta.mirrorFile !== name) { meta.mirrorFile = name; await saveMeta(); }
       return true;
     } catch { return false; }
   }
@@ -1989,6 +1993,28 @@
         dash.projects.push({ id:pid, folderId:fid, name:d.name || 'Importado', updatedAt:Date.now(), thumb, itemCount:(d.items||[]).length, mirrorFile:name }); add++;
       } catch { bad++; }
     }
+    const ensureFolderPath = parts => { let parent = null; for (const n of parts) { let f = dash.folders.find(x => (x.parentId || null) === parent && folderSafe(x.name) === n); if (!f) { f = { id:uid(), parentId:parent, name:n, updatedAt:Date.now() }; dash.folders.push(f); } parent = f.id; } return parent; };
+    async function walk(dir, parts) {
+      let mh = null, ph = null; const subs = [];
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === 'directory') subs.push([name, h]);
+        else if (name === 'medidas.json') mh = h;
+        else if (/^foto\.(jpe?g|png|webp)$/i.test(name)) ph = h;
+      }
+      if (mh && ph) {
+        try {
+          const d = JSON.parse(await (await mh.getFile()).text()), imageSrc = await blobToDataUrl(await ph.getFile());
+          if (d.id && dash.projects.some(x => x.id === d.id)) skip++;
+          else if (imageSrc) {
+            const pid = d.id || uid(), thumb = await makeThumbFromDataUrl(imageSrc);
+            await dbSet('project_files', pid, { imageSrc, unit:d.unit||'mm', decimals:d.decimals??0, dimStyle:d.dimStyle||'inline', lockTextSize:!!d.lockTextSize, lockedZoom:d.lockedZoom||1, ref1d:d.ref1d||null, persp:d.persp||null, items:d.items||[] });
+            dash.projects.push({ id:pid, folderId:ensureFolderPath(parts.slice(0, -1)), name:d.nome || parts[parts.length - 1] || 'Importado', updatedAt:Date.now(), thumb, itemCount:(d.items||[]).length, mirrorFile:[...parts, ph.name].join('/') }); add++;
+          }
+        } catch { bad++; }
+      }
+      for (const [name, h] of subs) await walk(h, [...parts, name]);
+    }
+    try { await walk(dirs.proj, []); } catch { bad++; }
     await saveMeta(); renderDashboard();
     alert(`Importados: ${add}\nJá existiam (ignorados): ${skip}` + (bad ? `\nArquivos inválidos: ${bad}` : ''));
   }
@@ -2010,7 +2036,7 @@
       const b = el('button','choice-pill' + (mode === v ? ' active' : ''), lb);
       b.onclick = async () => {
         if (v !== 'db') {
-          if (!dirs.photo && !(await pickDir('photo'))) return;
+          if (!dirs.photo && !(await pickDir('proj'))) return;
           if (!(await dirPerm(dirs.photo, true))) { alert('Sem permissão na pasta.'); return; }
         }
         photoWarned = false; setCfg('photoStore', v); again();
@@ -2024,7 +2050,7 @@
     if (dirs.photo) {
       const st = el('div','set-info','Pasta das fotos: ' + dirs.photo.name); sec.append(st);
       const row = el('div','pill-choices'); sec.append(row);
-      const chg = el('button','choice-pill','Trocar pasta'); chg.onclick = async () => { if (await pickDir('photo')) { photoWritten.clear(); again(); } }; row.append(chg);
+      const chg = el('button','choice-pill','Trocar pasta'); chg.onclick = async () => { if (await pickDir('proj')) { photoWritten.clear(); again(); } }; row.append(chg);
       dirPerm(dirs.photo, false).then(ok => {
         if (ok) return; st.textContent += ' (precisa de permissão)';
         const b = el('button','choice-pill','Permitir acesso'); b.onclick = async () => { await dirPerm(dirs.photo, true); again(); }; row.append(b);
@@ -2431,7 +2457,7 @@
   function destSection(sec, k) {
     const isImg = k === 'img', mk = isImg ? 'saveImgMode' : 'saveProjMode', again = () => showSettingsPage('armazenamento', true);
     sec.append(el('div','set-lbl', isImg ? 'Imagens exportadas' : 'Projetos, backups e tabelas'));
-    sec.append(el('div','set-desc', isImg ? 'PNG ou JPEG com as medições.' : 'Arquivo .json do projeto, backup completo e CSV.'));
+    sec.append(el('div','set-desc', isImg ? 'PNG ou JPEG com as medições.' : 'Pastas e projetos (foto + medidas), backup completo e CSV.'));
     const opts = [['download','Downloads']]; if (FS_DIR_OK) opts.push(['folder','Pasta']); if (FS_SAVE_OK) opts.push(['ask','Perguntar']);
     const box = el('div','pill-choices');
     opts.forEach(([v, lb]) => {
@@ -2450,7 +2476,7 @@
         const b = el('button','choice-pill','Permitir acesso'); b.onclick = async () => { await dirPerm(dirs[k], true); again(); }; row.append(b);
       });
       if (!isImg) {
-        const sw = buildSettingItem({ t:'switch', k:'mirrorProjects', label:'Manter cópia dos projetos na pasta', desc:'Ao sair do editor e ao fechar o app, o projeto é gravado na pasta como arquivo .json.' });
+        const sw = buildSettingItem({ t:'switch', k:'mirrorProjects', label:'Manter cópia dos projetos na pasta', desc:'Cada projeto vira uma pasta (Pasta/Subpasta/Projeto/) com foto.jpg e medidas.json. Atualizado ao sair do editor e ao fechar o app. Pastas criadas no app também são criadas aqui.' });
         while (sw.firstChild) sec.append(sw.firstChild);
         const a = el('button','primary','Salvar todos os projetos na pasta agora'); a.style.justifyContent = 'center'; a.onclick = mirrorAll; sec.append(a);
         const i = el('button','primary','Importar projetos da pasta'); i.style.justifyContent = 'center'; i.onclick = importFromFolder; sec.append(i);
