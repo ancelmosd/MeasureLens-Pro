@@ -519,8 +519,25 @@
     deferredPrompt.prompt(); await deferredPrompt.userChoice;
     deferredPrompt = null; document.getElementById('installPwaBtn').style.display = 'none';
   };
+  function showUpdateBanner(w) {
+    if (document.getElementById('mlUpd')) return;
+    const b = document.createElement('div'); b.id = 'mlUpd';
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;background:var(--panel,#303030);color:var(--text,#f1f3f5);border:1px solid var(--accent,#3b82f6);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.45);font:14px system-ui,sans-serif';
+    const t = document.createElement('div'); t.textContent = 'Nova versão disponível.'; t.style.flex = '1';
+    const ok = document.createElement('button'); ok.textContent = 'Atualizar'; ok.className = 'primary';
+    ok.onclick = async () => { ok.disabled = true; ok.textContent = 'Atualizando…'; try { clearTimeout(autoSaveTimer); await syncActiveProjectToDB(); } catch {} window.__mlUpdating = true; w.postMessage('SKIP_WAITING'); setTimeout(() => location.reload(), 2500); };
+    const x = document.createElement('button'); x.textContent = '✕'; x.onclick = () => b.remove();
+    b.append(t, ok, x); document.body.append(b);
+  }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      const offer = w => { if (navigator.serviceWorker.controller) showUpdateBanner(w); };
+      if (reg.waiting) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); });
+      const chk = () => reg.update().catch(() => {});
+      setInterval(chk, 3600000); document.addEventListener('visibilitychange', () => { if (!document.hidden) chk(); });
+    }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (window.__mlUpdating) location.reload(); });
   }
 
   // INDEXEDDB V2 (METADADOS + ARQUIVOS DE PROJETO SEPARADOS)
@@ -1758,7 +1775,7 @@
         d.style.whiteSpace = 'pre-line'; sec.append(d);
       } },
       { t:'btn', label:'Ajuda', run:()=>showHelpModal() },
-      { t:'btn', label:'Buscar atualização e recarregar', run: async()=>{ try{ const r = await navigator.serviceWorker.getRegistration(); if(r) await r.update(); }catch{} location.reload(); } }
+      { t:'btn', label:'Buscar atualização e recarregar', run: async()=>{ try{ const r = await navigator.serviceWorker.getRegistration(); if(r) await r.update(); if(r && r.waiting){ showUpdateBanner(r.waiting); closeSettings(); return; } }catch{} location.reload(); } }
     ]
   };
 
@@ -1977,9 +1994,10 @@
 
 
   // ===== SINCRONIZAÇÃO NA NUVEM (Google Drive, Dropbox, OneDrive, WebDAV/Nextcloud, Mega) =====
+  const GDRIVE_CLIENT_ID = '349853392570-7ipjhcbr4lv0c6cbvhmpheokab9g7slc.apps.googleusercontent.com';
   const CLOUD_SERVERS = [['none','Nenhum'],['gdrive','Google Drive'],['dropbox','Dropbox'],['onedrive','OneDrive'],['webdav','Nextcloud / WebDAV'],['mega','Mega (experimental)']];
   const CLOUD_FIELDS = {
-    gdrive:[['clientId','Client ID (Google Cloud)']],
+    gdrive:[],
     dropbox:[['appKey','App key (Dropbox)']],
     onedrive:[['clientId','ID do aplicativo / cliente (Azure)']],
     webdav:[['url','URL do servidor'],['user','Usuário'],['pass','Senha (de aplicativo)',true]],
@@ -2033,7 +2051,7 @@
   }
 
   function provGDrive(A) {
-    const K = 'gdrive.', cid = fieldGet('gdrive', 'clientId'), ids = new Map(), qs = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const K = 'gdrive.', cid = GDRIVE_CLIENT_ID || fieldGet('gdrive', 'clientId'), ids = new Map(), qs = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     async function token(interactive) {
       if (A[K + 'tok'] && A[K + 'exp'] > Date.now() + 60000) return A[K + 'tok'];
       if (!cid) throw new Error('Informe o Client ID do Google.');
@@ -2283,7 +2301,7 @@
   }
 
   const CLOUD_HELP = {
-    gdrive: () => 'Google Cloud Console: crie um projeto, ative a Google Drive API e crie um ID do cliente OAuth (Aplicativo da Web). Em "Origens JavaScript autorizadas" adicione: ' + location.origin + '\nO app só enxerga os arquivos que ele mesmo cria.',
+    gdrive: () => 'Toque em Entrar, faça login no Google e permita o acesso. O app só enxerga os arquivos que ele mesmo cria no seu Drive.',
     dropbox: () => 'Dropbox App Console: crie um app (Scoped access, App folder), ative files.content.read e files.content.write e adicione este URI de redirecionamento:\n' + oauthRedirect(),
     onedrive: () => 'Azure (Registros de aplicativo): contas pessoais e organizacionais, plataforma "Aplicativo de página única" com este URI de redirecionamento:\n' + oauthRedirect() + '\nPermissão: Files.ReadWrite.',
     webdav: () => 'Nextcloud: https://seu-servidor/remote.php/dav/files/SEU_USUARIO/ (use uma senha de aplicativo). O servidor precisa liberar CORS para esta origem: ' + location.origin,
