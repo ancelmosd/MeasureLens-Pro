@@ -2005,7 +2005,7 @@
   };
   const CLOUD_DEF = { server:'none', dataDir:'MeasureLens', imgDir:'MeasureLens-Fotos', twoWay:true, upImg:true, interval:'1d', wifiOnly:true, last:0, msg:'', f:{} };
   let cloudAuthObj = null, cloudSt = null, cloudBusy = false, cloudAutoDone = false;
-  function cloudCfg() { cfg.cloud = { ...CLOUD_DEF, ...(cfg.cloud || {}) }; if (!cfg.cloud.f) cfg.cloud.f = {}; return cfg.cloud; }
+  function cloudCfg() { if (!cfg.cloud) cfg.cloud = {}; for (const k in CLOUD_DEF) if (cfg.cloud[k] === undefined) cfg.cloud[k] = k === 'f' ? {} : CLOUD_DEF[k]; return cfg.cloud; }
   async function authLoad() { if (!cloudAuthObj) cloudAuthObj = (await dbGet('store', 'cloud_auth_v1')) || {}; return cloudAuthObj; }
   function authSave() { return dbSet('store', 'cloud_auth_v1', cloudAuthObj || {}); }
   function fieldGet(server, name, secret) { return secret ? ((cloudAuthObj || {})[server + '.' + name] || '') : (cloudCfg().f[server + '.' + name] || ''); }
