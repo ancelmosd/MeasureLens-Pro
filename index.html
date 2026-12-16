@@ -609,10 +609,49 @@
     } catch { return null; }
   }
   async function photoDirHandle(parts, create) { let d = dirs.photo; for (const n of parts) d = await d.getDirectoryHandle(n, { create }); return d; }
-  async function removePhoto(name) {
-    try { const parts = name.split('/'), file = parts.pop(); await (await photoDirHandle(parts, false)).removeEntry(file); } catch {}
+  async function pruneEmpty(parts) {
+    try {
+      for (let i = parts.length; i >= 1; i--) {
+        const dir = await photoDirHandle(parts.slice(0, i), false); let empty = true;
+        for await (const _ of dir.values()) { empty = false; break; }
+        if (!empty) break;
+        await (await photoDirHandle(parts.slice(0, i - 1), false)).removeEntry(parts[i - 1]);
+      }
+    } catch {}
   }
-  const folderSafe = n => String(n || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || 'Pasta';
+  async function removePhoto(name) {
+    try {
+      const parts = name.split('/'), file = parts.pop(), d = await photoDirHandle(parts, false);
+      await d.removeEntry(file);
+      if (parts.length) { try { await d.removeEntry('medidas.json'); } catch {} }
+      await pruneEmpty(parts);
+    } catch {}
+  }
+  // pasta do projeto: Pasta/Subpasta/Nome do projeto (nomes repetidos na mesma pasta ganham um sufixo)
+  function projectPath(id) {
+    const p = dash.projects.find(x => x.id === id);
+    if (!p) return [...photoDirParts(id), 'Projeto (' + String(id).slice(-4) + ')'];
+    let nm = folderSafe(p.name, 'Projeto');
+    if (dash.projects.some(x => x.id !== id && (x.folderId || null) === (p.folderId || null) && folderSafe(x.name, 'Projeto').toLowerCase() === nm.toLowerCase())) nm += ' (' + String(id).slice(-4) + ')';
+    return [...photoDirParts(id), nm];
+  }
+  function medidasBlob(id, rec) {
+    const p = dash.projects.find(x => x.id === id) || {}, data = { ...rec }; delete data.imageSrc; delete data.imageFile;
+    return new Blob([JSON.stringify({ v:2, id, nome:p.name || '', pasta:photoDirParts(id), atualizado:p.updatedAt || Date.now(), ...data }, null, 1)], { type:'application/json' });
+  }
+  let relocT = null;
+  function schedulePhotoRelocate() {
+    if (photoMode() === 'db') return; clearTimeout(relocT);
+    relocT = setTimeout(async () => {
+      for (const [id, c] of [...photoWritten]) {
+        try {
+          if (!dash.projects.some(x => x.id === id)) continue;
+          if ([...projectPath(id), 'foto.' + c.path.split('.').pop()].join('/') !== c.path) { const rec = await dbGet('project_files', id); if (rec) await dbSet('project_files', id, rec); }
+        } catch {}
+      }
+    }, 1500);
+  }
+  const folderSafe = (n, fb = 'Pasta') => String(n || '').replace(/[\\/:*?"<>|]+/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || fb;
   // caminho da pasta do projeto no app (Pasta/Subpasta), para espelhar na pasta das fotos
   function photoDirParts(id) {
     try {
@@ -633,16 +672,17 @@
     if (storeName !== 'project_files' || !val || !val.imageSrc) return dbSetRaw(storeName, key, val);
     const mode = photoMode(), rec = { ...val }; delete rec.imageFile;
     if (mode === 'db') return dbSetRaw(storeName, key, rec);
-    const parts = photoDirParts(key), file = `foto_${key}.${photoExt(val.imageSrc)}`, name = [...parts, file].join('/'); let ok = false;
+    const parts = projectPath(key), file = `foto.${photoExt(val.imageSrc)}`, name = [...parts, file].join('/'); let ok = false;
     try {
       if (dirs.photo && await dirPerm(dirs.photo, false)) {
-        const c = photoWritten.get(key);
+        const d = await photoDirHandle(parts, true), c = photoWritten.get(key);
         if (!c || c.src !== val.imageSrc || c.path !== name) {
           const old = (await dbGetRaw(storeName, key))?.imageFile;
-          await writeToDir(await photoDirHandle(parts, true), file, dataUrlToBlob(val.imageSrc));
+          await writeToDir(d, file, dataUrlToBlob(val.imageSrc));
           photoWritten.set(key, { src:val.imageSrc, path:name });
           if (old && old !== name) await removePhoto(old);
         }
+        await writeToDir(d, 'medidas.json', medidasBlob(key, val));
         ok = true;
       }
     } catch { ok = false; }
@@ -703,7 +743,7 @@
     }
     renderDashboard();
   }
-  async function saveMeta() { await dbSet('store', 'meta_v2', { folders:dash.folders, projects:dash.projects, notes:dash.notes }); }
+  async function saveMeta() { await dbSet('store', 'meta_v2', { folders:dash.folders, projects:dash.projects, notes:dash.notes }); schedulePhotoRelocate(); }
   function formatPtDate(ts) { return new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short',year:'numeric'}).format(new Date(ts)); }
 
   function renderDashboard() {
@@ -1965,7 +2005,7 @@
     sec.append(box);
     if (!FS_DIR_OK) { sec.append(el('div','set-info','Este navegador não permite escolher uma pasta (ex.: iPhone/Safari e Firefox). As fotos ficam só no app.')); return; }
     const desc = { db:'As fotos ficam dentro do app (IndexedDB), como antes.', folder:'A foto vai para a pasta e sai do banco do app (economiza espaço). Se a pasta ficar sem acesso, o app mantém a foto no banco por segurança.', both:'A foto fica no banco e também é copiada para a pasta (backup extra).' };
-    sec.append(el('div','set-info', desc[mode] + (mode !== 'db' ? '\nA foto é salva numa subpasta com o mesmo nome da pasta do projeto no app (ex.: Cliente/Cozinha/foto_….jpg). Projetos sem pasta ficam na raiz.' : ''))); sec.lastChild.style.whiteSpace = 'pre-line';
+    sec.append(el('div','set-info', desc[mode] + (mode !== 'db' ? '\nCada projeto vira uma pasta, como no app: Pasta/Subpasta/Nome do projeto/ com foto.jpg e medidas.json. Projetos sem pasta ficam na raiz.' : ''))); sec.lastChild.style.whiteSpace = 'pre-line';
     if (dirs.photo) {
       const st = el('div','set-info','Pasta das fotos: ' + dirs.photo.name); sec.append(st);
       const row = el('div','pill-choices'); sec.append(row);
@@ -1975,7 +2015,7 @@
         const b = el('button','choice-pill','Permitir acesso'); b.onclick = async () => { await dirPerm(dirs.photo, true); again(); }; row.append(b);
       });
       const a = el('button','primary','Aplicar aos projetos existentes (e reorganizar em subpastas)'); a.style.justifyContent = 'center'; a.onclick = applyPhotoStore; sec.append(a);
-      sec.append(el('div','set-info','Se mover um projeto para outra pasta no app, a foto muda de subpasta no próximo salvamento ou ao tocar em "Aplicar". Ao trocar a pasta das fotos, copie antes as subpastas e arquivos para a nova pasta. Ao voltar para "Só no app", as fotos são trazidas de volta para o banco (os arquivos da pasta não são apagados).'));
+      sec.append(el('div','set-info','Se renomear ou mover um projeto no app, a pasta dele é ajustada sozinha (ou ao tocar em "Aplicar"). Ao trocar a pasta das fotos, copie antes as subpastas e arquivos para a nova pasta. Ao voltar para "Só no app", as fotos são trazidas de volta para o banco (os arquivos da pasta não são apagados).'));
     }
   }
   async function applyPhotoStore() {
@@ -2046,6 +2086,7 @@
     return {
       async connect() { const r = await fetch(url + '/', { method:'PROPFIND', headers:{ ...hdr, Depth:'0' } }).catch(e => { throw netFail(e); }); if (r.status === 401) throw new Error('Usuário ou senha incorretos.'); if (r.status >= 400) throw new Error('Servidor respondeu ' + r.status + '.'); },
       async get(path) { const r = await fetch(u(path), { headers:hdr }).catch(e => { throw netFail(e); }); if (r.status === 404) return null; if (!r.ok) throw new Error('WebDAV GET ' + r.status); return await r.blob(); },
+      async del(path) { const r = await fetch(u(path), { method:'DELETE', headers:hdr }).catch(e => { throw netFail(e); }); if (!r.ok && r.status !== 404) throw new Error('WebDAV DELETE ' + r.status); },
       async put(path, blob) { await mk(splitPath(path)[0]); const r = await fetch(u(path), { method:'PUT', headers:{ ...hdr, 'Content-Type': blob.type || 'application/octet-stream' }, body:blob }).catch(e => { throw netFail(e); }); if (!r.ok) throw new Error('WebDAV PUT ' + r.status); }
     };
   }
@@ -2094,6 +2135,7 @@
     }
     return {
       async connect() { await token(true); },
+      async del(path) { const [d, n] = splitPath(path), pid = await dirId(d, false); if (!pid) return; const id = await child(pid, n, false); if (id) await api(`https://www.googleapis.com/drive/v3/files/${id}`, { method:'DELETE' }); },
       async get(path) { const [d, n] = splitPath(path), pid = await dirId(d, false); if (!pid) return null; const id = await child(pid, n, false); if (!id) return null; const r = await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`); return r.ok ? await r.blob() : null; },
       async put(path, blob) {
         const [d, n] = splitPath(path), pid = await dirId(d, true), ex = await child(pid, n, false), type = blob.type || 'application/octet-stream';
@@ -2129,6 +2171,7 @@
         const r = await fetch('https://content.dropboxapi.com/2/files/download', { method:'POST', headers:{ Authorization:'Bearer ' + await token(), 'Dropbox-API-Arg':arg({ path:'/' + path }) } }).catch(e => { throw netFail(e); });
         if (r.status === 409) return null; if (!r.ok) throw new Error('Dropbox ' + r.status); return await r.blob();
       },
+      async del(path) { const r = await fetch('https://api.dropboxapi.com/2/files/delete_v2', { method:'POST', headers:{ Authorization:'Bearer ' + await token(), 'Content-Type':'application/json' }, body:JSON.stringify({ path:'/' + path }) }).catch(e => { throw netFail(e); }); if (!r.ok && r.status !== 409) throw new Error('Dropbox ' + r.status); },
       async put(path, blob) {
         const r = await fetch('https://content.dropboxapi.com/2/files/upload', { method:'POST', headers:{ Authorization:'Bearer ' + await token(), 'Content-Type':'application/octet-stream', 'Dropbox-API-Arg':arg({ path:'/' + path, mode:'overwrite', mute:true }) }, body:blob }).catch(e => { throw netFail(e); });
         if (!r.ok) throw new Error('Dropbox ' + r.status);
@@ -2160,6 +2203,7 @@
         const r = await fetch(G + encPath(path) + ':/content', { headers:{ Authorization:'Bearer ' + await token() } }).catch(e => { throw netFail(e); });
         if (r.status === 404) return null; if (!r.ok) throw new Error('OneDrive ' + r.status); return await r.blob();
       },
+      async del(path) { const r = await fetch(G + encPath(path), { method:'DELETE', headers:{ Authorization:'Bearer ' + await token() } }).catch(e => { throw netFail(e); }); if (!r.ok && r.status !== 404) throw new Error('OneDrive ' + r.status); },
       async put(path, blob) {
         const h = { Authorization:'Bearer ' + await token() };
         if (blob.size <= 4000000) {
@@ -2195,6 +2239,7 @@
     return {
       async connect() { storage = null; await login(); },
       async get(path) { const [d, n] = splitPath(path), f = await dir(d, false); const fl = f && (f.children || []).find(x => !x.directory && x.name === n); if (!fl) return null; return new Blob([await fl.downloadBuffer()]); },
+      async del(path) { const [d, n] = splitPath(path), f = await dir(d, false); if (!f) return; for (const x of (f.children || []).filter(x => !x.directory && x.name === n)) await x.delete(true); },
       async put(path, blob) {
         const [d, n] = splitPath(path), f = await dir(d, true), old = (f.children || []).filter(x => !x.directory && x.name === n);
         const buf = new Uint8Array(await blob.arrayBuffer());
@@ -2220,9 +2265,9 @@
   async function readJson(P, path) { const b = await P.get(path); if (!b) return null; try { return JSON.parse(await b.text()); } catch { return null; } }
   const jsonBlob = o => new Blob([JSON.stringify(o)], { type:'application/json' });
   async function cloudRun(P, c) {
-    const st = await cloudStLoad(), del = st.deleted, two = !!c.twoWay;
+    const st = await cloudStLoad(), del = st.deleted, two = !!c.twoWay, root = c.dataDir;
     if (dash.activeProjectId) { clearTimeout(autoSaveTimer); await syncActiveProjectToDB(); }
-    let idx = await readJson(P, `${c.dataDir}/index.json`); if (!idx || typeof idx !== 'object') idx = {};
+    let idx = await readJson(P, `${root}/_measurelens.json`); if (!idx || typeof idx !== 'object') idx = {};
     if (!idx.projects) idx.projects = {}; if (!Array.isArray(idx.folders)) idx.folders = [];
     let dirty = false, up = 0, down = 0, nophoto = 0;
     // pastas (união; a mais recente vence)
@@ -2235,28 +2280,18 @@
       else if ((r.updatedAt || 0) > (l.updatedAt || 0)) { l.name = r.name; l.parentId = r.parentId || null; l.updatedAt = r.updatedAt; dirty = true; }
     }
     idx.folders = [...fm.values()];
-    // projetos
+    // projetos: cada um em  <raiz>/<Pasta>/<Subpasta>/<Projeto>/  (foto + medidas.json)
     const ids = new Set([...dash.projects.map(p => p.id), ...Object.keys(idx.projects)]);
     for (const id of ids) {
       if (del[id]) continue;
       const L = dash.projects.find(x => x.id === id), R = idx.projects[id];
-      if (L && (!R || (L.updatedAt || 0) > (R.updatedAt || 0))) {
-        const rec = await dbGet('project_files', id); if (!rec) continue;
-        let img = R && R.img || null, imgLen = R && R.imgLen || 0;
-        if (c.upImg && rec.imageSrc && imgLen !== rec.imageSrc.length) {
-          img = `${id}.${photoExt(rec.imageSrc)}`;
-          await P.put(`${c.imgDir}/${img}`, dataUrlToBlob(rec.imageSrc)); imgLen = rec.imageSrc.length;
-        }
-        const data = { ...rec }; delete data.imageSrc; delete data.imageFile;
-        await P.put(`${c.dataDir}/projects/${id}.json`, jsonBlob({ v:1, id, meta:{ name:L.name, folderId:L.folderId || null, updatedAt:L.updatedAt, thumb:L.thumb || null, itemCount:L.itemCount || 0 }, data, img, imgLen }));
-        idx.projects[id] = { updatedAt:L.updatedAt, name:L.name, img, imgLen }; up++;
-      } else if (R && two && (!L || (R.updatedAt || 0) > (L.updatedAt || 0))) {
+      if (R && two && (!L || (R.updatedAt || 0) > (L.updatedAt || 0))) {
         if (dash.activeProjectId === id) continue;
-        const pl = await readJson(P, `${c.dataDir}/projects/${id}.json`); if (!pl || !pl.data) continue;
+        const pl = await readJson(P, `${R.path}/medidas.json`); if (!pl || !pl.data) continue;
         const local = L ? await dbGet('project_files', id) : null;
         let imageSrc = null;
-        if (local && local.imageSrc && (!pl.img || pl.imgLen === local.imageSrc.length)) imageSrc = local.imageSrc;
-        else if (pl.img) { const b = await P.get(`${c.imgDir}/${pl.img}`); if (b) imageSrc = await blobToDataUrl(b); }
+        if (local && local.imageSrc && (!R.img || R.imgLen === local.imageSrc.length)) imageSrc = local.imageSrc;
+        else if (R.img) { const b = await P.get(`${R.path}/${R.img}`); if (b) imageSrc = await blobToDataUrl(b); }
         if (!imageSrc) { nophoto++; continue; }
         const m = pl.meta || {};
         const nm = { id, folderId: m.folderId && dash.folders.some(f => f.id === m.folderId) ? m.folderId : null, name:m.name || 'Projeto', updatedAt:R.updatedAt, thumb:m.thumb || null, itemCount:m.itemCount || 0 };
@@ -2264,10 +2299,29 @@
         await dbSet('project_files', id, { ...pl.data, imageSrc });
         if (!nm.thumb) { const mm = dash.projects.find(x => x.id === id); mm.thumb = await makeThumbFromDataUrl(imageSrc); }
         down++; dirty = true;
+      } else if (L) {
+        const base = `${root}/${projectPath(id).join('/')}`, moved = !!(R && R.path !== base);
+        if (R && !moved && (L.updatedAt || 0) <= (R.updatedAt || 0)) continue;
+        const rec = await dbGet('project_files', id); if (!rec) continue;
+        if (moved) { L.updatedAt = Date.now(); dirty = true; }
+        let img = R && R.img || null, imgLen = R && R.imgLen || 0;
+        if (rec.imageSrc && (c.upImg || (moved && img)) && (moved || !img || imgLen !== rec.imageSrc.length)) {
+          const nimg = `foto.${photoExt(rec.imageSrc)}`;
+          await P.put(`${base}/${nimg}`, dataUrlToBlob(rec.imageSrc)); img = nimg; imgLen = rec.imageSrc.length;
+        }
+        const data = { ...rec }; delete data.imageSrc; delete data.imageFile;
+        await P.put(`${base}/medidas.json`, jsonBlob({ v:2, id, meta:{ name:L.name, folderId:L.folderId || null, updatedAt:L.updatedAt, thumb:L.thumb || null, itemCount:L.itemCount || 0 }, data, img, imgLen }));
+        if (R) {   // limpa o que ficou no endereço antigo (renomeado/movido ou foto com outra extensão)
+          try {
+            if (moved) { await P.del(`${R.path}/medidas.json`); if (R.img) await P.del(`${R.path}/${R.img}`); }
+            else if (R.img && img && R.img !== img) await P.del(`${base}/${R.img}`);
+          } catch {}
+        }
+        idx.projects[id] = { updatedAt:L.updatedAt, name:L.name, path:base, img, imgLen }; up++;
       }
     }
-    idx.v = 1; idx.updatedAt = Date.now();
-    await P.put(`${c.dataDir}/index.json`, jsonBlob(idx));
+    idx.v = 2; idx.updatedAt = Date.now();
+    await P.put(`${root}/_measurelens.json`, jsonBlob(idx));
     if (dirty) { await saveMeta(); renderDashboard(); }
     return `↑ ${up} enviado(s) · ↓ ${down} recebido(s)` + (nophoto ? ` · ${nophoto} sem foto na nuvem` : '');
   }
@@ -2332,11 +2386,13 @@
       const row = el('label', 'set-sw'), tx = el('div', 'set-sw-tx'); tx.append(lbl(label));
       const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!c[key]; cb.onchange = () => { c[key] = cb.checked; saveCfg(); };
       row.append(tx, cb, el('span', 'set-slider')); sec.append(row);
+      if (!dirKey) return;
       sec.append(el('div', 'set-desc', dirLabel)); const i = el('input'); i.type = 'text'; i.value = c[dirKey];
       i.onchange = () => { c[dirKey] = i.value.trim().replace(/^\/+|\/+$/g, '') || CLOUD_DEF[dirKey]; i.value = c[dirKey]; saveCfg(); }; sec.append(i);
     };
-    chk('Fazer sincronização bidirecional', 'twoWay', 'dataDir', 'Diretório de dados:');
-    chk('Fazer upload de imagem', 'upImg', 'imgDir', 'Diretório de imagens:');
+    chk('Fazer sincronização bidirecional', 'twoWay', 'dataDir', 'Pasta raiz na nuvem:');
+    chk('Fazer upload de imagem', 'upImg');
+    sec.append(info('Na nuvem cada projeto fica numa pasta, como no app: Pasta raiz / Pasta / Projeto / foto.jpg + medidas.json.'));
     const go = el('button', 'primary', 'ENTRAR / TESTAR CONEXÃO'); go.style.justifyContent = 'center'; go.onclick = cloudConnect; sec.append(go);
     sec.append(lbl('Intervalo de sincronização automática'));
     const box = el('div', 'pill-choices');
