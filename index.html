@@ -31,7 +31,7 @@
     background:var(--dash-bg); color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif; font-size:13px;
   }
-  input[type="text"], input[type="number"], textarea {
+  input[type="text"], input[type="number"], input[type="password"], input[type="url"], textarea {
     user-select:text; -webkit-user-select:text; font-family:inherit; font-size:13px; color:var(--text);
     background:var(--panel-2); border:1px solid var(--border); border-radius:7px; padding:8px 10px; outline:none; width:100%;
   }
@@ -488,6 +488,7 @@
   </div>
 </div>
 
+<script>(function(){var m=/[?&]state=(mlo_[^&]+)/.exec(location.search);if(m&&/[?&](code|error)=/.test(location.search)){window.__oauthReturn=true;try{var bc=new BroadcastChannel('ml-oauth');bc.postMessage({state:m[1],search:location.search});setTimeout(function(){bc.close();window.close();},500);}catch(e){}}})();</script>
 <script>
 (() => {
   const COLORS = ['#fde047', '#ef4444', '#3b82f6', '#10b981', '#f97316', '#ec4899', '#06b6d4', '#ffffff'];
@@ -635,7 +636,7 @@
   async function dbDel(storeName, key) {
     if (storeName === 'project_files') {
       try { const r = await dbGetRaw(storeName, key); if (r && r.imageFile && dirs.photo && await dirPerm(dirs.photo, false)) await removePhoto(r.imageFile); } catch {}
-      photoWritten.delete(key);
+      photoWritten.delete(key); cloudNoteDeleted(key);
     }
     return dbDelRaw(storeName, key);
   }
@@ -920,6 +921,7 @@
     }
   };
   async function deleteFolderRecursive(fid) {
+    cloudNoteDeleted('f:' + fid);
     const projs=dash.projects.filter(p=>p.folderId===fid);
     for(const p of projs) await dbDel('project_files', p.id);
     dash.projects=dash.projects.filter(p=>p.folderId!==fid);
@@ -1031,7 +1033,7 @@
     buildColorPalette(); buildBgColorPalette(); updateQuickToolIcon();
     window.addEventListener('resize', resizeCanvas);
     new ResizeObserver(resizeCanvas).observe(stageWrap);
-    bindEvents(); loadSettings().finally(loadWorkspace);
+    bindEvents(); loadSettings().finally(loadWorkspace).then(cloudInit);
   }
 
   function buildColorPalette() {
@@ -1724,8 +1726,8 @@
       { t:'choice', k:'sortBy', label:'Ordenação das pastas e fotos', opts:[['date','Data'],['name','Nome']] }
     ],
     nuvem: [
-      { t:'info', text:'O MeasureLens funciona 100% offline e não tem conta nem nuvem: seus projetos ficam neste aparelho. Para guardar uma cópia ou levar para outro celular, use o backup.' },
-      { t:'dyn', fn: sec => { sec.append(el('div','set-info', cfg.lastBackup ? 'Último backup: ' + new Date(cfg.lastBackup).toLocaleString('pt-BR') : 'Nenhum backup feito ainda.')); } },
+      { t:'dyn', fn: cloudSection },
+      { t:'dyn', fn: sec => { sec.append(el('div','set-lbl','Backup manual')); sec.append(el('div','set-info', cfg.lastBackup ? 'Último backup: ' + new Date(cfg.lastBackup).toLocaleString('pt-BR') : 'Nenhum backup feito ainda.')); } },
       { t:'btn', label:'Exportar backup completo', run:()=>exportAllBackup().then(()=>showSettingsPage('nuvem')) },
       { t:'btn', label:'Importar backup', run:()=>document.getElementById('dashBackupInput').click() }
     ],
@@ -1971,6 +1973,359 @@
       await dbSet('project_files', p.id, rec); n++;
     }
     showToast(`${n} foto(s) atualizada(s)` + (miss ? ` · ${miss} sem acesso` : ''));
+  }
+
+
+  // ===== SINCRONIZAÇÃO NA NUVEM (Google Drive, Dropbox, OneDrive, WebDAV/Nextcloud, Mega) =====
+  const CLOUD_SERVERS = [['none','Nenhum'],['gdrive','Google Drive'],['dropbox','Dropbox'],['onedrive','OneDrive'],['webdav','Nextcloud / WebDAV'],['mega','Mega (experimental)']];
+  const CLOUD_FIELDS = {
+    gdrive:[['clientId','Client ID (Google Cloud)']],
+    dropbox:[['appKey','App key (Dropbox)']],
+    onedrive:[['clientId','ID do aplicativo / cliente (Azure)']],
+    webdav:[['url','URL do servidor'],['user','Usuário'],['pass','Senha (de aplicativo)',true]],
+    mega:[['email','E-mail'],['pass','Senha',true]]
+  };
+  const CLOUD_DEF = { server:'none', dataDir:'MeasureLens', imgDir:'MeasureLens-Fotos', twoWay:true, upImg:true, interval:'1d', wifiOnly:true, last:0, msg:'', f:{} };
+  let cloudAuthObj = null, cloudSt = null, cloudBusy = false, cloudAutoDone = false;
+  function cloudCfg() { cfg.cloud = { ...CLOUD_DEF, ...(cfg.cloud || {}) }; if (!cfg.cloud.f) cfg.cloud.f = {}; return cfg.cloud; }
+  async function authLoad() { if (!cloudAuthObj) cloudAuthObj = (await dbGet('store', 'cloud_auth_v1')) || {}; return cloudAuthObj; }
+  function authSave() { return dbSet('store', 'cloud_auth_v1', cloudAuthObj || {}); }
+  function fieldGet(server, name, secret) { return secret ? ((cloudAuthObj || {})[server + '.' + name] || '') : (cloudCfg().f[server + '.' + name] || ''); }
+  function fieldSet(server, name, secret, v) { if (secret) { (cloudAuthObj ||= {})[server + '.' + name] = v; authSave(); } else { cloudCfg().f[server + '.' + name] = v; saveCfg(); } }
+  async function cloudStLoad() { if (!cloudSt) cloudSt = (await dbGet('store', 'cloud_state_v1')) || {}; if (!cloudSt.deleted) cloudSt.deleted = {}; return cloudSt; }
+  async function cloudNoteDeleted(id) { try { const s = await cloudStLoad(); s.deleted[id] = Date.now(); await dbSet('store', 'cloud_state_v1', s); } catch {} }
+
+  const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+  const splitPath = p => { const a = p.split('/'); return [a.slice(0, -1).join('/'), a[a.length - 1]]; };
+  const rndHex = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+  const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function pkce() { const v = b64u(crypto.getRandomValues(new Uint8Array(32))); return { v, ch: b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))) }; }
+  function loadScript(src) { return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Não foi possível carregar ' + src)); document.head.append(s); }); }
+  function oauthPopup(url, state) {
+    return new Promise((res, rej) => {
+      const w = window.open(url, 'ml-oauth', 'width=520,height=720'); if (!w) return rej(new Error('Pop-up bloqueado. Permita pop-ups para este app e tente de novo.'));
+      const bc = new BroadcastChannel('ml-oauth'), t = setTimeout(() => { bc.close(); rej(new Error('Tempo esgotado no login.')); }, 300000);
+      bc.onmessage = e => { if (!e.data || e.data.state !== state) return; clearTimeout(t); bc.close(); res(new URLSearchParams(e.data.search)); };
+    });
+  }
+  const oauthRedirect = () => location.origin + location.pathname;
+  const netFail = e => (e instanceof TypeError) ? new Error('Sem acesso ao servidor (rede, URL errada ou CORS não liberado).') : e;
+
+  // ---- provedores: connect(), get(path) -> Blob|null, put(path, blob) ----
+  function provWebDAV() {
+    const url = fieldGet('webdav', 'url').replace(/\/+$/, ''), user = fieldGet('webdav', 'user'), pass = fieldGet('webdav', 'pass', true);
+    if (!url) throw new Error('Informe a URL do servidor.');
+    const hdr = { Authorization: 'Basic ' + btoa(unescape(encodeURIComponent(user + ':' + pass))) }, made = new Set(), u = p => url + '/' + encPath(p);
+    async function mk(dir) {
+      let cur = '';
+      for (const s of dir.split('/').filter(Boolean)) {
+        cur += (cur ? '/' : '') + s; if (made.has(cur)) continue;
+        const r = await fetch(u(cur) + '/', { method:'MKCOL', headers:hdr }).catch(e => { throw netFail(e); });
+        if (!r.ok && ![405, 301, 302].includes(r.status)) throw new Error('WebDAV: não foi possível criar a pasta (' + r.status + ').');
+        made.add(cur);
+      }
+    }
+    return {
+      async connect() { const r = await fetch(url + '/', { method:'PROPFIND', headers:{ ...hdr, Depth:'0' } }).catch(e => { throw netFail(e); }); if (r.status === 401) throw new Error('Usuário ou senha incorretos.'); if (r.status >= 400) throw new Error('Servidor respondeu ' + r.status + '.'); },
+      async get(path) { const r = await fetch(u(path), { headers:hdr }).catch(e => { throw netFail(e); }); if (r.status === 404) return null; if (!r.ok) throw new Error('WebDAV GET ' + r.status); return await r.blob(); },
+      async put(path, blob) { await mk(splitPath(path)[0]); const r = await fetch(u(path), { method:'PUT', headers:{ ...hdr, 'Content-Type': blob.type || 'application/octet-stream' }, body:blob }).catch(e => { throw netFail(e); }); if (!r.ok) throw new Error('WebDAV PUT ' + r.status); }
+    };
+  }
+
+  function provGDrive(A) {
+    const K = 'gdrive.', cid = fieldGet('gdrive', 'clientId'), ids = new Map(), qs = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    async function token(interactive) {
+      if (A[K + 'tok'] && A[K + 'exp'] > Date.now() + 60000) return A[K + 'tok'];
+      if (!cid) throw new Error('Informe o Client ID do Google.');
+      await loadScript('https://accounts.google.com/gsi/client');
+      return new Promise((res, rej) => {
+        const tc = google.accounts.oauth2.initTokenClient({
+          client_id:cid, scope:'https://www.googleapis.com/auth/drive.file', prompt: interactive ? 'consent' : '',
+          callback: r => { if (r.error) return rej(new Error(r.error_description || r.error)); A[K + 'tok'] = r.access_token; A[K + 'exp'] = Date.now() + (r.expires_in - 30) * 1000; authSave(); res(r.access_token); },
+          error_callback: e => rej(new Error('Login Google: ' + (e.type || 'falhou') + '. Toque em Entrar nas Definições.'))
+        });
+        tc.requestAccessToken();
+      });
+    }
+    async function api(url, opt = {}, retry = true) {
+      const r = await fetch(url, { ...opt, headers:{ ...(opt.headers || {}), Authorization:'Bearer ' + await token(false) } }).catch(e => { throw netFail(e); });
+      if (r.status === 401 && retry) { A[K + 'tok'] = null; return api(url, opt, false); }
+      if (!r.ok && r.status !== 404) throw new Error('Google Drive ' + r.status);
+      return r;
+    }
+    async function child(pid, name, folder) {
+      const q = `name='${qs(name)}' and '${pid}' in parents and trashed=false and mimeType${folder ? '=' : '!='}'application/vnd.google-apps.folder'`;
+      const j = await (await api(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`)).json();
+      return j.files && j.files[0] ? j.files[0].id : null;
+    }
+    async function dirId(path, create) {
+      let cur = '', pid = 'root';
+      for (const s of path.split('/').filter(Boolean)) {
+        cur += (cur ? '/' : '') + s; if (ids.has(cur)) { pid = ids.get(cur); continue; }
+        let id = await child(pid, s, true);
+        if (!id) { if (!create) return null; id = (await (await api('https://www.googleapis.com/drive/v3/files', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ name:s, mimeType:'application/vnd.google-apps.folder', parents:[pid] }) })).json()).id; }
+        ids.set(cur, id); pid = id;
+      }
+      return pid;
+    }
+    return {
+      async connect() { await token(true); },
+      async get(path) { const [d, n] = splitPath(path), pid = await dirId(d, false); if (!pid) return null; const id = await child(pid, n, false); if (!id) return null; const r = await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`); return r.ok ? await r.blob() : null; },
+      async put(path, blob) {
+        const [d, n] = splitPath(path), pid = await dirId(d, true), ex = await child(pid, n, false), type = blob.type || 'application/octet-stream';
+        if (ex) { await api(`https://www.googleapis.com/upload/drive/v3/files/${ex}?uploadType=media`, { method:'PATCH', headers:{ 'Content-Type':type }, body:blob }); return; }
+        const b = 'mlb' + Date.now(), body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name:n, parents:[pid] })}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`, blob, `\r\n--${b}--`]);
+        await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method:'POST', headers:{ 'Content-Type':'multipart/related; boundary=' + b }, body });
+      }
+    };
+  }
+
+  function provDropbox(A) {
+    const K = 'dropbox.', appKey = fieldGet('dropbox', 'appKey'), redir = oauthRedirect();
+    const arg = o => JSON.stringify(o).replace(/[\u007f-\uffff]/g, ch => '\\u' + ('0000' + ch.charCodeAt(0).toString(16)).slice(-4));
+    async function tokenReq(params) {
+      const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ client_id:appKey, ...params }) }).catch(e => { throw netFail(e); });
+      const j = await r.json(); if (!r.ok) throw new Error('Dropbox: ' + (j.error_description || j.error || r.status));
+      A[K + 'tok'] = j.access_token; A[K + 'exp'] = Date.now() + (j.expires_in - 60) * 1000; if (j.refresh_token) A[K + 'refresh'] = j.refresh_token; await authSave();
+    }
+    async function token() {
+      if (A[K + 'tok'] && A[K + 'exp'] > Date.now()) return A[K + 'tok'];
+      if (!A[K + 'refresh']) throw new Error('Dropbox: toque em Entrar nas Definições para conectar a conta.');
+      await tokenReq({ grant_type:'refresh_token', refresh_token:A[K + 'refresh'] }); return A[K + 'tok'];
+    }
+    return {
+      async connect() {
+        if (!appKey) throw new Error('Informe a App key do Dropbox.');
+        const { v, ch } = await pkce(), state = 'mlo_' + rndHex();
+        const q = await oauthPopup('https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({ client_id:appKey, response_type:'code', code_challenge:ch, code_challenge_method:'S256', token_access_type:'offline', redirect_uri:redir, state }), state);
+        if (q.get('error')) throw new Error('Dropbox: ' + (q.get('error_description') || q.get('error')));
+        await tokenReq({ grant_type:'authorization_code', code:q.get('code'), code_verifier:v, redirect_uri:redir });
+      },
+      async get(path) {
+        const r = await fetch('https://content.dropboxapi.com/2/files/download', { method:'POST', headers:{ Authorization:'Bearer ' + await token(), 'Dropbox-API-Arg':arg({ path:'/' + path }) } }).catch(e => { throw netFail(e); });
+        if (r.status === 409) return null; if (!r.ok) throw new Error('Dropbox ' + r.status); return await r.blob();
+      },
+      async put(path, blob) {
+        const r = await fetch('https://content.dropboxapi.com/2/files/upload', { method:'POST', headers:{ Authorization:'Bearer ' + await token(), 'Content-Type':'application/octet-stream', 'Dropbox-API-Arg':arg({ path:'/' + path, mode:'overwrite', mute:true }) }, body:blob }).catch(e => { throw netFail(e); });
+        if (!r.ok) throw new Error('Dropbox ' + r.status);
+      }
+    };
+  }
+
+  function provOneDrive(A) {
+    const K = 'onedrive.', cid = fieldGet('onedrive', 'clientId'), redir = oauthRedirect(), EP = 'https://login.microsoftonline.com/common/oauth2/v2.0/', G = 'https://graph.microsoft.com/v1.0/me/drive/root:/', SCOPE = 'Files.ReadWrite offline_access';
+    async function tokenReq(params) {
+      const r = await fetch(EP + 'token', { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ client_id:cid, scope:SCOPE, ...params }) }).catch(e => { throw netFail(e); });
+      const j = await r.json(); if (!r.ok) throw new Error('OneDrive: ' + (j.error_description || j.error || r.status));
+      A[K + 'tok'] = j.access_token; A[K + 'exp'] = Date.now() + (j.expires_in - 60) * 1000; if (j.refresh_token) A[K + 'refresh'] = j.refresh_token; await authSave();
+    }
+    async function token() {
+      if (A[K + 'tok'] && A[K + 'exp'] > Date.now()) return A[K + 'tok'];
+      if (!A[K + 'refresh']) throw new Error('OneDrive: toque em Entrar nas Definições para conectar a conta.');
+      await tokenReq({ grant_type:'refresh_token', refresh_token:A[K + 'refresh'] }); return A[K + 'tok'];
+    }
+    return {
+      async connect() {
+        if (!cid) throw new Error('Informe o ID do aplicativo (Azure).');
+        const { v, ch } = await pkce(), state = 'mlo_' + rndHex();
+        const q = await oauthPopup(EP + 'authorize?' + new URLSearchParams({ client_id:cid, response_type:'code', redirect_uri:redir, response_mode:'query', scope:SCOPE, code_challenge:ch, code_challenge_method:'S256', state }), state);
+        if (q.get('error')) throw new Error('OneDrive: ' + (q.get('error_description') || q.get('error')));
+        await tokenReq({ grant_type:'authorization_code', code:q.get('code'), code_verifier:v, redirect_uri:redir });
+      },
+      async get(path) {
+        const r = await fetch(G + encPath(path) + ':/content', { headers:{ Authorization:'Bearer ' + await token() } }).catch(e => { throw netFail(e); });
+        if (r.status === 404) return null; if (!r.ok) throw new Error('OneDrive ' + r.status); return await r.blob();
+      },
+      async put(path, blob) {
+        const h = { Authorization:'Bearer ' + await token() };
+        if (blob.size <= 4000000) {
+          const r = await fetch(G + encPath(path) + ':/content', { method:'PUT', headers:{ ...h, 'Content-Type': blob.type || 'application/octet-stream' }, body:blob }).catch(e => { throw netFail(e); });
+          if (!r.ok) throw new Error('OneDrive ' + r.status); return;
+        }
+        const s = await fetch(G + encPath(path) + ':/createUploadSession', { method:'POST', headers:{ ...h, 'Content-Type':'application/json' }, body:JSON.stringify({ item:{ '@microsoft.graph.conflictBehavior':'replace' } }) });
+        if (!s.ok) throw new Error('OneDrive ' + s.status);
+        const r = await fetch((await s.json()).uploadUrl, { method:'PUT', headers:{ 'Content-Range':`bytes 0-${blob.size - 1}/${blob.size}` }, body:blob });
+        if (!r.ok) throw new Error('OneDrive ' + r.status);
+      }
+    };
+  }
+
+  function provMega() {
+    let storage = null, lib = null;
+    async function login() {
+      if (storage) return storage;
+      lib = lib || await import('https://cdn.jsdelivr.net/npm/megajs@1/+esm');
+      const S = lib.Storage || (lib.default && lib.default.Storage);
+      storage = await new S({ email:fieldGet('mega', 'email'), password:fieldGet('mega', 'pass', true), userAgent:null }).ready;
+      return storage;
+    }
+    async function dir(path, create) {
+      let n = (await login()).root;
+      for (const s of path.split('/').filter(Boolean)) {
+        let c = (n.children || []).find(x => x.directory && x.name === s);
+        if (!c) { if (!create) return null; c = await n.mkdir(s); }
+        n = c;
+      }
+      return n;
+    }
+    return {
+      async connect() { storage = null; await login(); },
+      async get(path) { const [d, n] = splitPath(path), f = await dir(d, false); const fl = f && (f.children || []).find(x => !x.directory && x.name === n); if (!fl) return null; return new Blob([await fl.downloadBuffer()]); },
+      async put(path, blob) {
+        const [d, n] = splitPath(path), f = await dir(d, true), old = (f.children || []).filter(x => !x.directory && x.name === n);
+        const buf = new Uint8Array(await blob.arrayBuffer());
+        for (const o of old) await o.delete(true);
+        await f.upload({ name:n, size:buf.length }, buf).complete;
+      }
+    };
+  }
+
+  async function cloudProvider(c) {
+    const A = await authLoad();
+    switch (c.server) {
+      case 'webdav': return provWebDAV();
+      case 'gdrive': return provGDrive(A);
+      case 'dropbox': return provDropbox(A);
+      case 'onedrive': return provOneDrive(A);
+      case 'mega': return provMega();
+    }
+    throw new Error('Nenhum servidor configurado.');
+  }
+
+  // ---- motor de sincronização (modo backup: exclusões não são propagadas) ----
+  async function readJson(P, path) { const b = await P.get(path); if (!b) return null; try { return JSON.parse(await b.text()); } catch { return null; } }
+  const jsonBlob = o => new Blob([JSON.stringify(o)], { type:'application/json' });
+  async function cloudRun(P, c) {
+    const st = await cloudStLoad(), del = st.deleted, two = !!c.twoWay;
+    if (dash.activeProjectId) { clearTimeout(autoSaveTimer); await syncActiveProjectToDB(); }
+    let idx = await readJson(P, `${c.dataDir}/index.json`); if (!idx || typeof idx !== 'object') idx = {};
+    if (!idx.projects) idx.projects = {}; if (!Array.isArray(idx.folders)) idx.folders = [];
+    let dirty = false, up = 0, down = 0, nophoto = 0;
+    // pastas (união; a mais recente vence)
+    const fm = new Map(idx.folders.map(f => [f.id, f]));
+    for (const f of dash.folders) { const r = fm.get(f.id); if (!r || (f.updatedAt || 0) > (r.updatedAt || 0)) fm.set(f.id, { id:f.id, parentId:f.parentId || null, name:f.name, updatedAt:f.updatedAt || 0 }); }
+    if (two) for (const r of fm.values()) {
+      if (del['f:' + r.id]) continue;
+      const l = dash.folders.find(x => x.id === r.id);
+      if (!l) { dash.folders.push({ id:r.id, parentId: r.parentId && fm.has(r.parentId) ? r.parentId : null, name:r.name, updatedAt:r.updatedAt }); dirty = true; }
+      else if ((r.updatedAt || 0) > (l.updatedAt || 0)) { l.name = r.name; l.parentId = r.parentId || null; l.updatedAt = r.updatedAt; dirty = true; }
+    }
+    idx.folders = [...fm.values()];
+    // projetos
+    const ids = new Set([...dash.projects.map(p => p.id), ...Object.keys(idx.projects)]);
+    for (const id of ids) {
+      if (del[id]) continue;
+      const L = dash.projects.find(x => x.id === id), R = idx.projects[id];
+      if (L && (!R || (L.updatedAt || 0) > (R.updatedAt || 0))) {
+        const rec = await dbGet('project_files', id); if (!rec) continue;
+        let img = R && R.img || null, imgLen = R && R.imgLen || 0;
+        if (c.upImg && rec.imageSrc && imgLen !== rec.imageSrc.length) {
+          img = `${id}.${photoExt(rec.imageSrc)}`;
+          await P.put(`${c.imgDir}/${img}`, dataUrlToBlob(rec.imageSrc)); imgLen = rec.imageSrc.length;
+        }
+        const data = { ...rec }; delete data.imageSrc; delete data.imageFile;
+        await P.put(`${c.dataDir}/projects/${id}.json`, jsonBlob({ v:1, id, meta:{ name:L.name, folderId:L.folderId || null, updatedAt:L.updatedAt, thumb:L.thumb || null, itemCount:L.itemCount || 0 }, data, img, imgLen }));
+        idx.projects[id] = { updatedAt:L.updatedAt, name:L.name, img, imgLen }; up++;
+      } else if (R && two && (!L || (R.updatedAt || 0) > (L.updatedAt || 0))) {
+        if (dash.activeProjectId === id) continue;
+        const pl = await readJson(P, `${c.dataDir}/projects/${id}.json`); if (!pl || !pl.data) continue;
+        const local = L ? await dbGet('project_files', id) : null;
+        let imageSrc = null;
+        if (local && local.imageSrc && (!pl.img || pl.imgLen === local.imageSrc.length)) imageSrc = local.imageSrc;
+        else if (pl.img) { const b = await P.get(`${c.imgDir}/${pl.img}`); if (b) imageSrc = await blobToDataUrl(b); }
+        if (!imageSrc) { nophoto++; continue; }
+        const m = pl.meta || {};
+        const nm = { id, folderId: m.folderId && dash.folders.some(f => f.id === m.folderId) ? m.folderId : null, name:m.name || 'Projeto', updatedAt:R.updatedAt, thumb:m.thumb || null, itemCount:m.itemCount || 0 };
+        if (L) Object.assign(L, nm); else dash.projects.push(nm);
+        await dbSet('project_files', id, { ...pl.data, imageSrc });
+        if (!nm.thumb) { const mm = dash.projects.find(x => x.id === id); mm.thumb = await makeThumbFromDataUrl(imageSrc); }
+        down++; dirty = true;
+      }
+    }
+    idx.v = 1; idx.updatedAt = Date.now();
+    await P.put(`${c.dataDir}/index.json`, jsonBlob(idx));
+    if (dirty) { await saveMeta(); renderDashboard(); }
+    return `↑ ${up} enviado(s) · ↓ ${down} recebido(s)` + (nophoto ? ` · ${nophoto} sem foto na nuvem` : '');
+  }
+  async function cloudSyncNow(manual) {
+    if (cloudBusy) return; const c = cloudCfg();
+    if (c.server === 'none') { if (manual) alert('Escolha um servidor em Definições → Sincronização na nuvem.'); return; }
+    cloudBusy = true; if (manual) showToast('Sincronizando…');
+    try {
+      const P = await cloudProvider(c), msg = await cloudRun(P, c);
+      c.last = Date.now(); c.msg = msg; await saveCfg(); if (manual) showToast('Sincronizado. ' + msg);
+    } catch (e) { c.msg = 'Erro: ' + (e && e.message || e); await saveCfg(); if (manual) alert('Falha na sincronização: ' + (e && e.message || e)); }
+    cloudBusy = false; cloudAutoDone = true;
+    if (setOpen && setPage === 'nuvem') showSettingsPage('nuvem', true);
+  }
+  async function cloudConnect() {
+    const c = cloudCfg();
+    try {
+      showToast('Conectando…');
+      const P = await cloudProvider(c); await P.connect();
+      await P.put(`${c.dataDir}/conectado.txt`, new Blob(['MeasureLens'], { type:'text/plain' }));
+      c.msg = 'Conectado a ' + (CLOUD_SERVERS.find(x => x[0] === c.server) || [])[1]; await saveCfg(); showToast('Conectado.');
+    } catch (e) { alert('Falha ao conectar: ' + (e && e.message || e)); }
+    if (setOpen && setPage === 'nuvem') showSettingsPage('nuvem', true);
+  }
+  function wifiOk() { const cn = navigator.connection; if (!cn) return true; if (cn.type) return cn.type === 'wifi' || cn.type === 'ethernet'; return true; }
+  function cloudAuto() {
+    const c = cloudCfg(); if (c.server === 'none' || c.interval === 'manual' || cloudBusy || !navigator.onLine) return;
+    if (c.wifiOnly && !wifiOk()) return;
+    if (c.interval === 'open') { if (cloudAutoDone) return; }
+    else if (Date.now() - (c.last || 0) < ({ '1h':3.6e6, '6h':2.16e7, '1d':8.64e7 }[c.interval] || 8.64e7)) return;
+    cloudSyncNow(false);
+  }
+  function cloudInit() {
+    if (window.__oauthReturn) return;
+    setTimeout(cloudAuto, 4000); setInterval(cloudAuto, 300000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(cloudAuto, 1500); });
+  }
+
+  const CLOUD_HELP = {
+    gdrive: () => 'Google Cloud Console: crie um projeto, ative a Google Drive API e crie um ID do cliente OAuth (Aplicativo da Web). Em "Origens JavaScript autorizadas" adicione: ' + location.origin + '\nO app só enxerga os arquivos que ele mesmo cria.',
+    dropbox: () => 'Dropbox App Console: crie um app (Scoped access, App folder), ative files.content.read e files.content.write e adicione este URI de redirecionamento:\n' + oauthRedirect(),
+    onedrive: () => 'Azure (Registros de aplicativo): contas pessoais e organizacionais, plataforma "Aplicativo de página única" com este URI de redirecionamento:\n' + oauthRedirect() + '\nPermissão: Files.ReadWrite.',
+    webdav: () => 'Nextcloud: https://seu-servidor/remote.php/dav/files/SEU_USUARIO/ (use uma senha de aplicativo). O servidor precisa liberar CORS para esta origem: ' + location.origin,
+    mega: () => 'Experimental e sem teste: login com e-mail e senha do Mega (sem verificação em duas etapas). A biblioteca é baixada ao conectar.'
+  };
+  function cloudSection(sec) {
+    sec.style.gap = '12px'; authLoad().then(() => buildCloudUI(sec));
+  }
+  function buildCloudUI(sec) {
+    const c = cloudCfg(), again = () => showSettingsPage('nuvem', true), lbl = t => el('div', 'set-lbl', t);
+    const info = t => { const d = el('div', 'set-info', t); d.style.whiteSpace = 'pre-line'; d.style.wordBreak = 'break-word'; return d; };
+    sec.append(lbl('Servidor em nuvem'));
+    const sel = el('select'); CLOUD_SERVERS.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; if (v === c.server) o.selected = true; sel.append(o); });
+    sel.onchange = () => { c.server = sel.value; saveCfg(); again(); }; sec.append(sel);
+    if (c.server === 'none') { sec.append(info('Escolha um servidor para guardar uma cópia dos projetos e das fotos na nuvem e sincronizar entre aparelhos.')); return; }
+    sec.append(info(CLOUD_HELP[c.server]()));
+    (CLOUD_FIELDS[c.server] || []).forEach(([name, label, secret]) => {
+      sec.append(lbl(label)); const i = el('input'); i.type = secret ? 'password' : 'text'; i.autocomplete = 'off'; i.value = fieldGet(c.server, name, secret);
+      i.onchange = () => fieldSet(c.server, name, secret, secret ? i.value : i.value.trim()); sec.append(i);
+    });
+    const chk = (label, key, dirKey, dirLabel) => {
+      const row = el('label', 'set-sw'), tx = el('div', 'set-sw-tx'); tx.append(lbl(label));
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!c[key]; cb.onchange = () => { c[key] = cb.checked; saveCfg(); };
+      row.append(tx, cb, el('span', 'set-slider')); sec.append(row);
+      sec.append(el('div', 'set-desc', dirLabel)); const i = el('input'); i.type = 'text'; i.value = c[dirKey];
+      i.onchange = () => { c[dirKey] = i.value.trim().replace(/^\/+|\/+$/g, '') || CLOUD_DEF[dirKey]; i.value = c[dirKey]; saveCfg(); }; sec.append(i);
+    };
+    chk('Fazer sincronização bidirecional', 'twoWay', 'dataDir', 'Diretório de dados:');
+    chk('Fazer upload de imagem', 'upImg', 'imgDir', 'Diretório de imagens:');
+    const go = el('button', 'primary', 'ENTRAR / TESTAR CONEXÃO'); go.style.justifyContent = 'center'; go.onclick = cloudConnect; sec.append(go);
+    sec.append(lbl('Intervalo de sincronização automática'));
+    const box = el('div', 'pill-choices');
+    [['manual', 'Manual'], ['open', 'Ao abrir'], ['1h', '1 hora'], ['6h', '6 horas'], ['1d', '1 dia']].forEach(([v, t]) => {
+      const b = el('button', 'choice-pill' + (c.interval === v ? ' active' : ''), t);
+      b.onclick = () => { c.interval = v; saveCfg(); box.querySelectorAll('.choice-pill').forEach(x => x.classList.remove('active')); b.classList.add('active'); }; box.append(b);
+    });
+    sec.append(box);
+    const row = el('label', 'set-sw'), tx = el('div', 'set-sw-tx'); tx.append(lbl('Sincronização automática apenas em Wi-Fi'));
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!c.wifiOnly; cb.onchange = () => { c.wifiOnly = cb.checked; saveCfg(); }; row.append(tx, cb, el('span', 'set-slider')); sec.append(row);
+    const now = el('button', 'primary', cloudBusy ? 'Sincronizando…' : 'SINCRONIZAR AGORA'); now.style.justifyContent = 'center'; now.onclick = () => { cloudSyncNow(true); again(); }; sec.append(now);
+    sec.append(info((c.last ? 'Última sincronização: ' + new Date(c.last).toLocaleString('pt-BR') + '\n' : 'Ainda não sincronizou.\n') + (c.msg || '')));
+    sec.append(info('Modo backup: exclusões feitas neste aparelho não apagam nada na nuvem (e o projeto excluído não volta). A sincronização automática só roda com o app aberto.'));
   }
 
   function destSection(sec, k) {
