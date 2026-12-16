@@ -2068,7 +2068,13 @@
     async function api(url, opt = {}, retry = true) {
       const r = await fetch(url, { ...opt, headers:{ ...(opt.headers || {}), Authorization:'Bearer ' + await token(false) } }).catch(e => { throw netFail(e); });
       if (r.status === 401 && retry) { A[K + 'tok'] = null; return api(url, opt, false); }
-      if (!r.ok && r.status !== 404) throw new Error('Google Drive ' + r.status);
+      if (!r.ok && r.status !== 404) {
+        const j = await r.clone().json().catch(() => null), er = j && j.error || {}, reason = (er.errors && er.errors[0] && er.errors[0].reason) || er.status || '', msg = er.message || '';
+        let hint = '';
+        if (/accessNotConfigured|SERVICE_DISABLED/i.test(reason + msg)) hint = '\nAtive a Google Drive API: Google Cloud → APIs e serviços → Biblioteca → Google Drive API → Ativar.';
+        else if (/insufficient|scope/i.test(reason + msg) || r.status === 403) { A[K + 'tok'] = null; authSave(); hint = '\nToque em ENTRAR / TESTAR CONEXÃO e, na tela do Google, marque a permissão de acesso ao Drive.'; }
+        throw new Error('Google Drive ' + r.status + (reason ? ' (' + reason + ')' : '') + (msg ? ': ' + msg : '') + hint);
+      }
       return r;
     }
     async function child(pid, name, folder) {
