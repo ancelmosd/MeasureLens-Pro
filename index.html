@@ -2409,6 +2409,11 @@
     if (cloudCfg().server === 'none') { showToast('Backup salvo no celular. Para sincronizar, configure a nuvem em Definições.'); return; }
     await cloudSyncNow(true);
   };
+  async function cloudRestore() {
+    if (!confirm('Baixar da nuvem todos os projetos e pastas que não estão neste aparelho, inclusive os que você apagou aqui?')) return;
+    try { const st = await cloudStLoad(); st.deleted = {}; await dbSet('store', 'cloud_state_v1', st); } catch {}
+    await cloudSyncNow(true);
+  }
   async function cloudConnect() {
     const c = cloudCfg();
     try {
@@ -2477,8 +2482,9 @@
     const row = el('label', 'set-sw'), tx = el('div', 'set-sw-tx'); tx.append(lbl('Sincronização automática apenas em Wi-Fi'));
     const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!c.wifiOnly; cb.onchange = () => { c.wifiOnly = cb.checked; saveCfg(); }; row.append(tx, cb, el('span', 'set-slider')); sec.append(row);
     const now = el('button', 'primary', cloudBusy ? 'Sincronizando…' : 'SINCRONIZAR AGORA'); now.style.justifyContent = 'center'; now.onclick = () => { cloudSyncNow(true); again(); }; sec.append(now);
+    const rs = el('button', 'primary', 'RESTAURAR DA NUVEM (baixar o que falta)'); rs.style.justifyContent = 'center'; rs.onclick = cloudRestore; sec.append(rs);
     sec.append(info((c.last ? 'Última sincronização: ' + new Date(c.last).toLocaleString('pt-BR') + '\n' : 'Ainda não sincronizou.\n') + (c.msg || '')));
-    sec.append(info('Modo backup: exclusões feitas neste aparelho não apagam nada na nuvem (e o projeto excluído não volta). A sincronização automática só roda com o app aberto.'));
+    sec.append(info('Modo backup: exclusões feitas neste aparelho não apagam nada na nuvem, e o projeto excluído aqui não volta sozinho. Para trazê-lo de volta, use "Restaurar da nuvem". A sincronização automática só roda com o app aberto.'));
   }
 
 
