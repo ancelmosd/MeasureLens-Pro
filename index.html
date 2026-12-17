@@ -1106,7 +1106,7 @@
     buildColorPalette(); buildBgColorPalette(); updateQuickToolIcon();
     window.addEventListener('resize', resizeCanvas);
     new ResizeObserver(resizeCanvas).observe(stageWrap);
-    bindEvents(); loadSettings().finally(loadWorkspace).then(cloudInit);
+    bindEvents(); loadSettings().finally(loadWorkspace).then(() => { cloudInit(); if (EMBED) embedPost({ type:'ready' }); });
   }
 
   function buildColorPalette() {
@@ -2401,7 +2401,7 @@
     cloudSyncNow(false);
   }
   function cloudInit() {
-    if (window.__oauthReturn) return;
+    if (window.__oauthReturn || EMBED) return;
     setTimeout(cloudAuto, 4000); setInterval(cloudAuto, 300000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(cloudAuto, 1500); });
   }
@@ -2452,6 +2452,39 @@
     const now = el('button', 'primary', cloudBusy ? 'Sincronizando…' : 'SINCRONIZAR AGORA'); now.style.justifyContent = 'center'; now.onclick = () => { cloudSyncNow(true); again(); }; sec.append(now);
     sec.append(info((c.last ? 'Última sincronização: ' + new Date(c.last).toLocaleString('pt-BR') + '\n' : 'Ainda não sincronizou.\n') + (c.msg || '')));
     sec.append(info('Modo backup: exclusões feitas neste aparelho não apagam nada na nuvem (e o projeto excluído não volta). A sincronização automática só roda com o app aberto.'));
+  }
+
+
+  // ===== MODO EMBUTIDO: o MeasureLens como módulo dentro de outro app (iframe + postMessage) =====
+  const EMBED = (() => { try { return new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window; } catch { return false; } })();
+  let embedCli = null, embedOrigin = '';
+  if (EMBED) { try { embedOrigin = new URL(document.referrer).origin; } catch {} }
+  const embedPost = msg => { try { window.parent.postMessage({ ml:1, ...msg }, embedOrigin || '*'); } catch {} };
+  async function embedInit(cli) {
+    embedCli = cli || null; if (!cli || !String(cli.nome || '').trim()) return;
+    const nome = String(cli.nome).trim();
+    let f = dash.folders.find(x => cli.id && x.extId === cli.id) || dash.folders.find(x => !x.parentId && String(x.name).trim().toLowerCase() === nome.toLowerCase());
+    if (!f) { f = { id:uid(), parentId:null, name:nome, updatedAt:Date.now() }; dash.folders.push(f); }
+    if (cli.id) f.extId = cli.id;
+    await saveMeta(); dash.recentMode = false; dash.currentFolderId = f.id; renderDashboard(); mirrorFolderCreate(f.id);
+  }
+  window.embedSend = async () => {
+    if (!state.image) return;
+    try { clearTimeout(autoSaveTimer); await syncActiveProjectToDB(); } catch {}
+    const maxD = Math.max(state.imgW, state.imgH), sc = maxD > 2000 ? 2000 / maxD : 1;
+    const out = document.createElement('canvas'); out.width = Math.round(state.imgW * sc); out.height = Math.round(state.imgH * sc);
+    const oc = out.getContext('2d'); oc.save(); oc.scale(sc, sc); oc.drawImage(state.image, 0, 0); renderAnnotations(oc, true); oc.restore();
+    const p = dash.projects.find(x => x.id === dash.activeProjectId) || {};
+    embedPost({ type:'projeto', cliente:embedCli, projeto:{ id:p.id || '', nome:p.name || 'Foto', imagem:out.toDataURL('image/jpeg', 0.88), unidade:state.unit, medidas:state.items.map(it => { const m = getItemSummary(it); return { tipo:it.type, rotulo:m.title, valor:m.val }; }) } });
+    showToast('Enviado à visita técnica.');
+  };
+  if (EMBED) {
+    window.addEventListener('message', e => {
+      if (e.source !== window.parent || (embedOrigin && e.origin !== embedOrigin)) return;
+      const d = e.data; if (d && d.ml === 1 && d.type === 'init') embedInit(d.cliente);
+    });
+    const eb = document.querySelector('button[onclick="exportPNG()"]');
+    if (eb) { const nb = document.createElement('button'); nb.className = 'icon-btn'; nb.title = 'Enviar à visita técnica'; nb.textContent = '📤'; nb.style.fontSize = '20px'; nb.onclick = () => window.embedSend(); eb.parentNode.insertBefore(nb, eb); }
   }
 
   function destSection(sec, k) {
