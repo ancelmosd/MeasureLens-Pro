@@ -2260,32 +2260,59 @@
   }
 
   function provMega() {
-    let storage = null, lib = null;
-    async function login() {
-      if (storage) return storage;
+    let storage = null, lib = null; const dcache = new Map(), fcache = new Map();
+    const isENOENT = e => /ENOENT|\(-9\)/.test(String(e && (e.message || e)));
+    async function login(force) {
+      if (storage && !force) return storage;
       lib = lib || await import('https://cdn.jsdelivr.net/npm/megajs@1/+esm');
-      const S = lib.Storage || (lib.default && lib.default.Storage);
+      const S = lib.Storage || (lib.default && lib.default.Storage); dcache.clear(); fcache.clear();
       storage = await new S({ email:fieldGet('mega', 'email'), password:fieldGet('mega', 'pass', true), userAgent:null }).ready;
       return storage;
     }
     async function dir(path, create) {
-      let n = (await login()).root;
+      let cur = '', n = (await login()).root;
       for (const s of path.split('/').filter(Boolean)) {
-        let c = (n.children || []).find(x => x.directory && x.name === s);
+        cur += (cur ? '/' : '') + s;
+        let c = dcache.get(cur) || (n.children || []).find(x => x.directory && x.name === s);
         if (!c) { if (!create) return null; c = await n.mkdir(s); }
-        n = c;
+        dcache.set(cur, c); n = c;
       }
       return n;
     }
+    // se o Mega responder "não encontrado" (cache desatualizado), entra de novo e tenta mais uma vez
+    async function retry(fn, what) {
+      try { return await fn(); }
+      catch (e) {
+        if (!isENOENT(e)) throw new Error('Mega (' + what + '): ' + (e && e.message || e));
+        try { await login(true); return await fn(); } catch (e2) { throw new Error('Mega (' + what + '): ' + (e2 && e2.message || e2)); }
+      }
+    }
     return {
-      async connect() { storage = null; await login(); },
-      async get(path) { const [d, n] = splitPath(path), f = await dir(d, false); const fl = f && (f.children || []).find(x => !x.directory && x.name === n); if (!fl) return null; return new Blob([await fl.downloadBuffer()]); },
-      async del(path) { const [d, n] = splitPath(path), f = await dir(d, false); if (!f) return; for (const x of (f.children || []).filter(x => !x.directory && x.name === n)) await x.delete(true); },
-      async put(path, blob) {
-        const [d, n] = splitPath(path), f = await dir(d, true), old = (f.children || []).filter(x => !x.directory && x.name === n);
-        const buf = new Uint8Array(await blob.arrayBuffer());
-        for (const o of old) await o.delete(true);
-        await f.upload({ name:n, size:buf.length }, buf).complete;
+      async connect() { storage = null; await login(true); },
+      get(path) {
+        return retry(async () => {
+          const [d, n] = splitPath(path), f = await dir(d, false); if (!f) return null;
+          const fl = fcache.get(path) || (f.children || []).find(x => !x.directory && x.name === n); if (!fl) return null;
+          try { return new Blob([await fl.downloadBuffer()]); } catch (e) { if (isENOENT(e)) { fcache.delete(path); return null; } throw e; }
+        }, 'ler ' + path);
+      },
+      put(path, blob) {
+        return retry(async () => {
+          const [d, n] = splitPath(path), f = await dir(d, true), buf = new Uint8Array(await blob.arrayBuffer());
+          const old = (f.children || []).filter(x => !x.directory && x.name === n), cached = fcache.get(path);
+          if (cached && !old.includes(cached)) old.push(cached);
+          for (const o of old) { try { await o.delete(true); } catch (e) { if (!isENOENT(e)) throw e; } }
+          fcache.set(path, await f.upload({ name:n, size:buf.length }, buf).complete);
+        }, 'gravar ' + path);
+      },
+      del(path) {
+        return retry(async () => {
+          const [d, n] = splitPath(path), f = await dir(d, false); if (!f) return;
+          const list = (f.children || []).filter(x => !x.directory && x.name === n), cached = fcache.get(path);
+          if (cached && !list.includes(cached)) list.push(cached);
+          for (const x of list) { try { await x.delete(true); } catch (e) { if (!isENOENT(e)) throw e; } }
+          fcache.delete(path);
+        }, 'apagar ' + path);
       }
     };
   }

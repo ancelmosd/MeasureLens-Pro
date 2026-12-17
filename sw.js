@@ -1,4 +1,4 @@
-const CACHE_NAME = 'measurelens-pwa-v16';
+const CACHE_NAME = 'measurelens-pwa-v17';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png',
